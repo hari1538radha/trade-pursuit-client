@@ -5,8 +5,8 @@ import { Panel, Info, Loading, Err, DBar, Pill, cx } from '../ui.jsx';
 import { regimeHistory, forwardByRegime, QUAD, SIGNALS } from '../regime.js';
 
 const ASSETS = [['^GSPC', 'S&P 500'], ['^NDX', 'Nasdaq 100'], ['^NSEI', 'NIFTY 50'], ['GC=F', 'Gold']];
-const COL = { goldilocks: '#22d36b', reflation: '#ffb000', slowdown: '#4fc3f7', stagflation: '#ff4d4f' };
-const TT = { contentStyle: { background: '#05070a', border: '1px solid #2a3340', borderRadius: 4, fontSize: 12 }, labelStyle: { color: '#ffb000' } };
+const COL = { goldilocks: 'var(--t-up)', reflation: 'var(--t-amber)', slowdown: 'var(--t-cyan)', stagflation: 'var(--t-dn)' };
+const TT = { contentStyle: { background: 'var(--t-tip)', border: '1px solid var(--line2)', borderRadius: 4, fontSize: 12 }, labelStyle: { color: 'var(--t-amber)' } };
 const sp = (x) => (x == null ? '—' : `${x > 0 ? '+' : ''}${x.toFixed(1)}%`);
 
 export default function Regime() {
@@ -35,7 +35,7 @@ export default function Regime() {
             <span className="lbl" style={{ left: 6, top: 4, color: COL.stagflation }}>Stagflation</span><span className="lbl" style={{ right: 6, top: 4, color: COL.reflation }}>Reflation</span>
             <span className="lbl" style={{ left: 6, bottom: 4, color: COL.slowdown }}>Disinflationary slowdown</span><span className="lbl" style={{ right: 6, bottom: 4, color: COL.goldilocks }}>Goldilocks</span>
             <span className="lbl t-dim" style={{ left: '50%', bottom: -16, transform: 'translateX(-50%)' }}>growth →</span><span className="lbl t-dim" style={{ left: -4, top: '50%', transform: 'rotate(-90deg) translateX(-50%)', transformOrigin: 'left' }}>inflation →</span>
-            {rows.slice(-12).map((r, i, a) => <i key={r.d} title={`${r.d}: ${QUAD[r.key].label}`} style={{ position: 'absolute', left: `${50 + Math.max(-2.4, Math.min(2.4, r.growth)) * 20}%`, top: `${50 - Math.max(-2.4, Math.min(2.4, r.inflation)) * 20}%`, width: i === a.length - 1 ? 14 : 6, height: i === a.length - 1 ? 14 : 6, marginLeft: i === a.length - 1 ? -7 : -3, marginTop: i === a.length - 1 ? -7 : -3, borderRadius: '50%', background: i === a.length - 1 ? COL[r.key] : '#7d8896', opacity: 0.35 + (i / a.length) * 0.65, boxShadow: i === a.length - 1 ? `0 0 12px ${COL[r.key]}` : 'none' }} />)}
+            {rows.slice(-12).map((r, i, a) => <i key={r.d} title={`${r.d}: ${QUAD[r.key].label}`} style={{ position: 'absolute', left: `${50 + Math.max(-2.4, Math.min(2.4, r.growth)) * 20}%`, top: `${50 - Math.max(-2.4, Math.min(2.4, r.inflation)) * 20}%`, width: i === a.length - 1 ? 14 : 6, height: i === a.length - 1 ? 14 : 6, marginLeft: i === a.length - 1 ? -7 : -3, marginTop: i === a.length - 1 ? -7 : -3, borderRadius: '50%', background: i === a.length - 1 ? COL[r.key] : 'var(--muted)', opacity: 0.35 + (i / a.length) * 0.65, boxShadow: i === a.length - 1 ? `0 0 12px ${COL[r.key]}` : 'none' }} />)}
           </div>
           <div className="t-row" style={{ justifyContent: 'space-between', marginTop: 18 }}><span className="t-big" style={{ color: COL[cur.key], fontSize: 20 }}>{QUAD[cur.key].label}</span><Pill tone="cy">Fed {cur.fed === 1 ? 'cutting' : cur.fed === -1 ? 'hiking' : 'on hold'}</Pill></div>
           <div className="t-mut">{QUAD[cur.key].text}. Tends to favour: {QUAD[cur.key].favours}.</div>
@@ -60,7 +60,7 @@ export default function Regime() {
                 const f = fwd?.[s], v = verdict(s);
                 if (!f) return <tr key={s}><td className="txt">{name}</td><td colSpan={8} className="t-dim">no price history</td></tr>;
                 const cell = (x) => (x ? <span>{sp(x.mean)} <span className="t-dim">· {Math.round(x.up)}% up · {x.n}</span></span> : '—');
-                return <tr key={s}><td className="txt"><b>{name}</b></td><td>{v ? <Pill tone={v.tone}>{v.text}</Pill> : '—'}</td>{Object.keys(QUAD).map((k) => <td key={k} style={k === cur.key ? { background: '#ffb00014' } : null}>{cell(f.regime[k]?.[h])}</td>)}<td>{cell(f.all?.[h])}</td><td>{cell(f.fed?.[1]?.[h])}</td><td>{cell(f.fed?.[-1]?.[h])}</td></tr>;
+                return <tr key={s}><td className="txt"><b>{name}</b></td><td>{v ? <Pill tone={v.tone}>{v.text}</Pill> : '—'}</td>{Object.keys(QUAD).map((k) => <td key={k} style={k === cur.key ? { background: 'var(--t-amber-soft)' } : null}>{cell(f.regime[k]?.[h])}</td>)}<td>{cell(f.all?.[h])}</td><td>{cell(f.fed?.[1]?.[h])}</td><td>{cell(f.fed?.[-1]?.[h])}</td></tr>;
               })}</tbody>
             </table>
           )}
@@ -69,8 +69,8 @@ export default function Regime() {
 
         <Panel className="c8" title="Growth and inflation scores, last 10 years" info="inflationScore">
           <div style={{ height: 230 }}><ResponsiveContainer><LineChart data={rows.slice(-121)} margin={{ left: 0, right: 8, top: 8, bottom: 0 }}>
-            <CartesianGrid stroke="#121820" /><XAxis dataKey="d" tick={{ fontSize: 10.5, fill: '#7d8896' }} minTickGap={50} tickFormatter={(d) => d.slice(0, 4)} /><YAxis domain={[-2.5, 2.5]} tick={{ fontSize: 11, fill: '#7d8896' }} width={30} /><ReferenceLine y={0} stroke="#56606d" /><Tooltip {...TT} formatter={(v) => v?.toFixed(2)} />
-            <Line dataKey="growth" name="Growth" stroke="#22d36b" dot={false} strokeWidth={1.6} /><Line dataKey="inflation" name="Inflation" stroke="#ff4d4f" dot={false} strokeWidth={1.6} /><Line dataKey="conditions" name="Conditions" stroke="#4fc3f7" dot={false} strokeWidth={1.1} />
+            <CartesianGrid stroke="var(--t-grid)" /><XAxis dataKey="d" tick={{ fontSize: 10.5, fill: 'var(--muted)' }} minTickGap={50} tickFormatter={(d) => d.slice(0, 4)} /><YAxis domain={[-2.5, 2.5]} tick={{ fontSize: 11, fill: 'var(--muted)' }} width={30} /><ReferenceLine y={0} stroke="var(--dim)" /><Tooltip {...TT} formatter={(v) => v?.toFixed(2)} />
+            <Line dataKey="growth" name="Growth" stroke="var(--t-up)" dot={false} strokeWidth={1.6} /><Line dataKey="inflation" name="Inflation" stroke="var(--t-dn)" dot={false} strokeWidth={1.6} /><Line dataKey="conditions" name="Conditions" stroke="var(--t-cyan)" dot={false} strokeWidth={1.1} />
           </LineChart></ResponsiveContainer></div>
           <div className="t-note"><span className="up">— growth</span> · <span className="dn">— inflation</span> · <span className="t-cy">— financial conditions</span></div>
         </Panel>

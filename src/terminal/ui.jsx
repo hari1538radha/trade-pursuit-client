@@ -89,3 +89,36 @@ export function exchangeState(x, now) {
 }
 /** CME Globex futures: Sunday 18:00 to Friday 17:00 New York, with a daily break 17:00–18:00 */
 export function globexOpen(now) { const p = parts('America/New_York', now), hr = p.h + p.m / 60; if (p.wd === 'Sat') return false; if (p.wd === 'Sun') return hr >= 18; if (p.wd === 'Fri') return hr < 17; return !(hr >= 17 && hr < 18); }
+
+// ── v2 helpers ──
+/** Heat colour for a % move (works in light and dark themes) */
+export function heat(v, max = 3) {
+  if (v == null || !Number.isFinite(v)) return 'var(--panel3)';
+  const p = Math.min(1, Math.abs(v) / max);
+  return `color-mix(in srgb, ${v >= 0 ? 'var(--t-up)' : 'var(--t-dn)'} ${Math.round(14 + p * 78)}%, var(--panel))`;
+}
+export const heatText = (v, max = 3) => (v != null && Math.abs(v) / max > 0.45 ? '#fff' : 'var(--text)');
+
+/** A number that rolls to its new value */
+export function AnimNum({ v, dp, prefix = '', suffix = '', className }) {
+  const [shown, setShown] = useState(v);
+  const from = useRef(v);
+  useEffect(() => {
+    if (!fin(v)) { setShown(v); return; }
+    const a = fin(from.current) ? from.current : v, t0 = performance.now(), dur = 450;
+    let raf;
+    const stepF = (t) => { const k = Math.min(1, (t - t0) / dur), e = 1 - (1 - k) ** 3; setShown(a + (v - a) * e); if (k < 1) raf = requestAnimationFrame(stepF); else from.current = v; };
+    raf = requestAnimationFrame(stepF);
+    return () => cancelAnimationFrame(raf);
+  }, [v]);
+  return <span className={cx('t-tick', className)}>{prefix}{fmt(shown, dp ?? (fin(v) ? dpFor(v) : undefined))}{suffix}</span>;
+}
+
+/** Light / dark preference for the Terminal (light by default) */
+export function useTermTheme() {
+  const [theme, setTheme] = useState(() => { try { return localStorage.getItem('tp.term.theme') || 'light'; } catch { return 'light'; } });
+  useEffect(() => { try { localStorage.setItem('tp.term.theme', theme); } catch { /* ignore */ } }, [theme]);
+  return [theme, setTheme];
+}
+/** Read a theme colour (for canvas/WebGL that can't use CSS variables) */
+export const cssVar = (el, name, fallback) => { try { return getComputedStyle(el).getPropertyValue(name).trim() || fallback; } catch { return fallback; } };

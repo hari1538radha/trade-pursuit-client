@@ -141,6 +141,8 @@ export const httpApi = {
     breadth: (basket) => req('GET', `/terminal/breadth${qs({ basket })}`),
     equity: (symbol) => req('GET', `/terminal/equity${qs({ symbol })}`),
     calendar: () => req('GET', '/terminal/calendar'),
+    bars: (symbol, interval = '1d', years) => req('GET', `/terminal/bars${qs({ symbol, interval, years })}`),
+    universe: () => req('GET', '/terminal/universe'),
     stream: (onEvent, onState) => openStream('/terminal/stream', onEvent, onState),
   },
   // Admin's own tracking: money, prop-firm payouts, lifestyle

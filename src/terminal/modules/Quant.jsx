@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, ReferenceLine } from 'recharts';
 import { useTerminal, useDataset } from '../live.jsx';
-import { Panel, Info, Loading, Err, Chg, cx, fmt } from '../ui.jsx';
+import { Panel, Info, Loading, Err, Chg, cx, fmt, heat } from '../ui.jsx';
 import { corrMatrix, riskStats, cointegration, logRets, sd, mean } from '../calc.js';
 
 const SET = [['^GSPC', 'S&P 500'], ['^NDX', 'Nasdaq 100'], ['^NSEI', 'NIFTY 50'], ['GC=F', 'Gold'], ['SI=F', 'Silver'], ['CL=F', 'WTI crude'], ['HG=F', 'Copper'], ['DX-Y.NYB', 'Dollar'], ['TLT', 'Long Treasuries'], ['BTC-USD', 'Bitcoin'], ['USDINR=X', 'USD/INR'], ['^VIX', 'VIX']];
-const TT = { contentStyle: { background: '#05070a', border: '1px solid #2a3340', borderRadius: 4, fontSize: 12 }, labelStyle: { color: '#ffb000' } };
-const cc = (v) => { if (v == null) return '#0a0d12'; const a = Math.min(1, Math.abs(v)); return v >= 0 ? `rgba(34,211,107,${a * 0.75})` : `rgba(255,77,79,${a * 0.75})`; };
+const TT = { contentStyle: { background: 'var(--t-tip)', border: '1px solid var(--line2)', borderRadius: 4, fontSize: 12 }, labelStyle: { color: 'var(--t-amber)' } };
+const cc = (v) => (v == null ? 'var(--panel)' : heat(v, 1));
 
 export default function Quant() {
   const { api } = useTerminal();
@@ -45,7 +45,7 @@ export default function Quant() {
         <Panel className="c7" title="Correlation matrix · daily returns" info="correlation" right={<div className="t-seg">{[[63, '3M'], [252, '1Y'], [756, '3Y']].map(([n, l]) => <button key={n} className={cx(win === n && 'on')} onClick={() => setWin(n)}>{l}</button>)}</div>}>
           <div style={{ overflowX: 'auto' }}><table className="t-tbl" style={{ fontSize: 11 }}>
             <thead><tr><th></th>{avail.map(([s]) => <th key={s} title={name(s)} style={{ textAlign: 'center' }}>{name(s).split(' ')[0].slice(0, 7)}</th>)}</tr></thead>
-            <tbody>{avail.map(([s], i) => <tr key={s}><td className="txt">{name(s)}</td>{avail.map(([t], j) => <td key={t} style={{ textAlign: 'center', background: i === j ? '#161c24' : cc(M[i][j]) }}>{i === j ? '' : M[i][j]?.toFixed(2)}</td>)}</tr>)}</tbody>
+            <tbody>{avail.map(([s], i) => <tr key={s}><td className="txt">{name(s)}</td>{avail.map(([t], j) => <td key={t} style={{ textAlign: 'center', background: i === j ? 'var(--panel3)' : cc(M[i][j]) }}>{i === j ? '' : M[i][j]?.toFixed(2)}</td>)}</tr>)}</tbody>
           </table></div>
           <div className="t-note">Green = move together, red = move opposite. Holdings with high positive correlation are really one bet. Correlations shift: compare 3M with 3Y to see what is changing.</div>
         </Panel>
@@ -66,9 +66,9 @@ export default function Quant() {
               <div><div className="t-mut" style={{ fontSize: 11 }}>Spread now</div><b className={cx('mono', Math.abs(co.z) > 2 && 't-amb')}>{co.z.toFixed(2)}σ</b></div>
             </div>
             <div style={{ height: 200 }}><ResponsiveContainer><LineChart data={co.spread.slice(-756).map(([d, v]) => ({ d, v }))} margin={{ left: 0, right: 6, top: 6, bottom: 0 }}>
-              <CartesianGrid stroke="#121820" /><XAxis dataKey="d" tick={{ fontSize: 10, fill: '#7d8896' }} minTickGap={50} tickFormatter={(d) => d.slice(0, 7)} /><YAxis tick={{ fontSize: 10, fill: '#7d8896' }} width={44} tickFormatter={(v) => v.toFixed(2)} /><Tooltip {...TT} formatter={(v) => v?.toFixed(4)} />
-              {(() => { const xs = co.spread.map((x) => x[1]), m = mean(xs), s = sd(xs); return [<ReferenceLine key="m" y={m} stroke="#56606d" />, <ReferenceLine key="u" y={m + 2 * s} stroke="#ff4d4f" strokeDasharray="4 4" />, <ReferenceLine key="l" y={m - 2 * s} stroke="#22d36b" strokeDasharray="4 4" />]; })()}
-              <Line dataKey="v" stroke="#ffb000" dot={false} strokeWidth={1.3} />
+              <CartesianGrid stroke="var(--t-grid)" /><XAxis dataKey="d" tick={{ fontSize: 10, fill: 'var(--muted)' }} minTickGap={50} tickFormatter={(d) => d.slice(0, 7)} /><YAxis tick={{ fontSize: 10, fill: 'var(--muted)' }} width={44} tickFormatter={(v) => v.toFixed(2)} /><Tooltip {...TT} formatter={(v) => v?.toFixed(4)} />
+              {(() => { const xs = co.spread.map((x) => x[1]), m = mean(xs), s = sd(xs); return [<ReferenceLine key="m" y={m} stroke="var(--dim)" />, <ReferenceLine key="u" y={m + 2 * s} stroke="var(--t-dn)" strokeDasharray="4 4" />, <ReferenceLine key="l" y={m - 2 * s} stroke="var(--t-up)" strokeDasharray="4 4" />]; })()}
+              <Line dataKey="v" stroke="var(--t-amber)" dot={false} strokeWidth={1.3} />
             </LineChart></ResponsiveContainer></div>
             <div className="t-note">Spread = log({pair[0]}) − {co.beta.toFixed(2)} × log({pair[1]}), last 3 years, with ±2σ bands. Beyond ±2σ in a cointegrated pair, the gap has tended to close; relationships can break, so size small and use a stop.</div>
           </>}

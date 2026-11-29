@@ -5,7 +5,7 @@ import { Panel, Info, Loading, Err, Pill, cx } from '../ui.jsx';
 import { mean } from '../calc.js';
 
 const PX = { gold: 'GC=F', silver: 'SI=F', copper: 'HG=F', crude: 'CL=F', natgas: 'NG=F', corn: 'ZC=F', sp500: '^GSPC', nasdaq: '^NDX', russell: '^RUT', ust10: 'ZN=F', ust2: 'ZT=F', dxy: 'DX-Y.NYB', eur: 'EURUSD=X', jpy: 'JPY=X', gbp: 'GBPUSD=X', btc: 'BTC-USD', vix: '^VIX' };
-const TT = { contentStyle: { background: '#05070a', border: '1px solid #2a3340', borderRadius: 4, fontSize: 12 }, labelStyle: { color: '#ffb000' } };
+const TT = { contentStyle: { background: 'var(--t-tip)', border: '1px solid var(--line2)', borderRadius: 4, fontSize: 12 }, labelStyle: { color: 'var(--t-amber)' } };
 
 /** Net positions, % of open interest, 3-year percentile and changes for every trader group */
 export function cotGroups(m) {
@@ -62,10 +62,10 @@ export default function Flows() {
         {m && <Panel className="c5" title={`${m.name} · by trader group`} info="cot">
           <table className="t-tbl"><thead><tr><th>Group</th><th>Net</th><th>% OI</th><th>Pctile</th><th>4w</th></tr></thead><tbody>{m.groups.map((g) => <tr key={g.label}><td className="txt">{g.label}</td><td>{g.now.net.toLocaleString()}</td><td>{g.now.pct.toFixed(1)}%</td><td>{g.now.rank == null ? '—' : Math.round(g.now.rank)}</td><td className={g.chg4 >= 0 ? 'up' : 'dn'}>{g.chg4 > 0 ? '+' : ''}{g.chg4.toLocaleString()}</td></tr>)}</tbody></table>
           <div style={{ height: 190, marginTop: 8 }}><ResponsiveContainer><LineChart data={m.groups[0].history.slice(-260).map((x, k) => ({ d: x.d, ...Object.fromEntries(m.groups.map((g, j) => [`g${j}`, g.history[g.history.length - Math.min(260, g.history.length) + k]?.pct])) }))} margin={{ left: 0, right: 6, top: 6, bottom: 0 }}>
-            <CartesianGrid stroke="#121820" /><XAxis dataKey="d" tick={{ fontSize: 10, fill: '#7d8896' }} minTickGap={40} tickFormatter={(d) => d.slice(0, 4)} /><YAxis tick={{ fontSize: 10, fill: '#7d8896' }} width={42} tickFormatter={(v) => `${v.toFixed(0)}%`} /><ReferenceLine y={0} stroke="#56606d" /><Tooltip {...TT} formatter={(v) => `${v?.toFixed(1)}%`} />
-            {m.groups.map((g, j) => <Line key={g.label} dataKey={`g${j}`} name={g.label} stroke={['#ffb000', '#4fc3f7', '#b39ddb'][j]} dot={false} strokeWidth={1.4} />)}
+            <CartesianGrid stroke="var(--t-grid)" /><XAxis dataKey="d" tick={{ fontSize: 10, fill: 'var(--muted)' }} minTickGap={40} tickFormatter={(d) => d.slice(0, 4)} /><YAxis tick={{ fontSize: 10, fill: 'var(--muted)' }} width={42} tickFormatter={(v) => `${v.toFixed(0)}%`} /><ReferenceLine y={0} stroke="var(--dim)" /><Tooltip {...TT} formatter={(v) => `${v?.toFixed(1)}%`} />
+            {m.groups.map((g, j) => <Line key={g.label} dataKey={`g${j}`} name={g.label} stroke={['var(--t-amber)', 'var(--t-cyan)', 'var(--t-violet)'][j]} dot={false} strokeWidth={1.4} />)}
           </LineChart></ResponsiveContainer></div>
-          <div className="t-note">{m.groups.map((g, j) => <span key={g.label} style={{ color: ['#ffb000', '#4fc3f7', '#b39ddb'][j], marginRight: 10 }}>— {g.label}</span>)} (net % of open interest, 5 years)</div>
+          <div className="t-note">{m.groups.map((g, j) => <span key={g.label} style={{ color: ['var(--t-amber)', 'var(--t-cyan)', 'var(--t-violet)'][j], marginRight: 10 }}>— {g.label}</span>)} (net % of open interest, 5 years)</div>
           {fwd && <><div className="t-pt" style={{ marginTop: 8 }}>What {m.name.toLowerCase()} did over the next 13 weeks</div>
             <table className="t-tbl"><tbody>{[['Hedge funds crowded long', fwd.long], ['In the middle', fwd.mid], ['Hedge funds crowded short', fwd.short], ['All weeks', fwd.all]].map(([l, s]) => <tr key={l}><td className="txt">{l}</td><td>{s.n} wks</td><td className={s.mean >= 0 ? 'up' : 'dn'}>{s.mean == null ? '—' : `${s.mean > 0 ? '+' : ''}${s.mean.toFixed(1)}%`}</td><td>{s.up == null ? '—' : `${Math.round(s.up)}% up`}</td></tr>)}</tbody></table>
             <div className="t-note">Since 2016, from the Friday the report came out. Overlapping weeks: the evidence is thinner than the counts suggest.</div></>}

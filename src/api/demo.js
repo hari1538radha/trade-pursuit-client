@@ -2,7 +2,7 @@
 // Same shape as the HTTP API, persisted in localStorage.
 import firmsCatalog from '@shared/firms.json';
 import { sampleMacro } from '../lib/macroSample.js';
-import { sampleSnapshot, sampleStream, sampleHistory, sampleTerminalMacro, sampleCot, sampleBreadth, sampleEquity, sampleCalendar } from '../terminal/sample.js';
+import { sampleSnapshot, sampleStream, sampleHistory, sampleTerminalMacro, sampleCot, sampleBreadth, sampleEquity, sampleCalendar, sampleBars, sampleUniverse } from '../terminal/sample.js';
 import { setToken, getToken } from './http.js';
 import { fetchNewsDirect } from './news.js';
 import { ymd, addDays, parseYmd } from '../lib/dates.js';
@@ -419,6 +419,8 @@ export const demoApi = {
     async breadth(basket) { return wait(sampleBreadth(basket)); },
     async equity(symbol) { if (!/^[A-Za-z0-9^.\-=&_]{1,25}$/.test(String(symbol || ''))) throw fail(400, 'Enter a valid symbol, e.g. AAPL, RELIANCE.NS, ^NSEI'); return wait(sampleEquity(symbol)); },
     async calendar() { return wait(sampleCalendar()); },
+    async bars(symbol, interval = '1d') { if (!/^[A-Za-z0-9^.\-=&_]{1,25}$/.test(String(symbol || ''))) throw fail(400, 'Enter a valid symbol'); if (!['15m', '1h', '1d', '1wk'].includes(interval)) throw fail(400, 'interval must be 15m, 1h, 1d or 1wk'); return wait(sampleBars(symbol, interval)); },
+    async universe() { return wait(sampleUniverse()); },
     stream(onEvent, onState) { return sampleStream(onEvent, onState); },
   },
   notes: {

@@ -6,7 +6,7 @@ import { perf, ytd, rotation, align } from '../calc.js';
 export const US_SECTORS = [['XLK', 'Technology', 'Real yields, capex, earnings expectations'], ['SMH', 'Semiconductors', 'Global tech demand, inventory cycles, capex'], ['XLC', 'Communication', 'Ad spending, consumer demand, real yields'], ['XLY', 'Consumer discretionary', 'Consumer spending, credit, employment'], ['XLF', 'Financials', 'Yield curve, credit growth, credit quality'], ['XLI', 'Industrials', 'Manufacturing, infrastructure, capex'], ['XLB', 'Materials', 'Commodity prices, China demand'], ['XLE', 'Energy', 'Crude, natural gas, supply and demand'], ['XLV', 'Healthcare', 'Regulation, drug pipelines, demographics'], ['XLP', 'Consumer staples', 'Defensive demand, input costs'], ['XLU', 'Utilities', 'Interest rates, energy costs, regulation'], ['XLRE', 'Real estate', 'Interest rates, credit spreads, rental demand']];
 export const IN_SECTORS = [['^CNXIT', 'IT', 'US tech spending, USD/INR, global demand'], ['^NSEBANK', 'Banks', 'RBI policy, credit growth, asset quality'], ['NIFTY_FIN_SERVICE.NS', 'Financial services', 'Rates, credit growth, market activity'], ['^CNXPSUBANK', 'PSU banks', 'Credit growth, government policy, bad loans'], ['^CNXAUTO', 'Auto', 'Rates, rural demand, steel and fuel costs'], ['^CNXPHARMA', 'Pharma', 'US generics pricing, USD/INR, regulation'], ['^CNXFMCG', 'FMCG', 'Rural demand, input costs, monsoon'], ['^CNXMETAL', 'Metals', 'China demand, global metal prices'], ['^CNXENERGY', 'Energy', 'Crude oil, government pricing'], ['^CNXREALTY', 'Realty', 'Home-loan rates, housing demand'], ['^CNXINFRA', 'Infrastructure', 'Government capex, rates'], ['^CNXMEDIA', 'Media', 'Ad spending, consumer demand']];
 const STYLE = [['RSP', 'Equal weight S&P'], ['IWM', 'Small caps'], ['MTUM', 'Momentum'], ['QUAL', 'Quality'], ['VLUE', 'Value'], ['USMV', 'Low volatility'], ['SPHB', 'High beta'], ['EEM', 'Emerging markets'], ['HYG', 'High-yield bonds'], ['TLT', 'Long Treasuries'], ['GLD', 'Gold']];
-const QC = { Leading: '#22d36b', Weakening: '#ffb000', Lagging: '#ff4d4f', Improving: '#4fc3f7' };
+const QC = { Leading: 'var(--t-up)', Weakening: 'var(--t-amber)', Lagging: 'var(--t-dn)', Improving: 'var(--t-cyan)' };
 
 export function sectorTable(list, H, bench) {
   const b = H.series[bench]?.closes;
@@ -27,11 +27,11 @@ function RRG({ rows }) {
   const W = 420, Hh = 320, X = (v) => ((v - 100 + span) / (2 * span)) * W, Y = (v) => Hh - ((v - 100 + span) / (2 * span)) * Hh;
   return (
     <svg viewBox={`0 0 ${W} ${Hh}`} style={{ width: '100%', maxHeight: 340 }}>
-      <rect x={W / 2} y={0} width={W / 2} height={Hh / 2} fill="#22d36b0d" /><rect x={W / 2} y={Hh / 2} width={W / 2} height={Hh / 2} fill="#ffb0000d" /><rect x={0} y={Hh / 2} width={W / 2} height={Hh / 2} fill="#ff4d4f0d" /><rect x={0} y={0} width={W / 2} height={Hh / 2} fill="#4fc3f70d" />
-      <line x1={W / 2} x2={W / 2} y1={0} y2={Hh} stroke="#2a3340" /><line y1={Hh / 2} y2={Hh / 2} x1={0} x2={W} stroke="#2a3340" />
+      <rect x={W / 2} y={0} width={W / 2} height={Hh / 2} fill="var(--t-up-soft)" /><rect x={W / 2} y={Hh / 2} width={W / 2} height={Hh / 2} fill="var(--t-amber-soft)" /><rect x={0} y={Hh / 2} width={W / 2} height={Hh / 2} fill="var(--t-dn-soft)" /><rect x={0} y={0} width={W / 2} height={Hh / 2} fill="var(--t-cyan-soft)" />
+      <line x1={W / 2} x2={W / 2} y1={0} y2={Hh} stroke="var(--line2)" /><line y1={Hh / 2} y2={Hh / 2} x1={0} x2={W} stroke="var(--line2)" />
       {[['LEADING', W - 6, 14, 'end', QC.Leading], ['WEAKENING', W - 6, Hh - 6, 'end', QC.Weakening], ['LAGGING', 6, Hh - 6, 'start', QC.Lagging], ['IMPROVING', 6, 14, 'start', QC.Improving]].map(([t, x, y, a, c]) => <text key={t} x={x} y={y} textAnchor={a} fontSize="10" fill={c} opacity="0.8" fontFamily="monospace">{t}</text>)}
       {pts.map((r) => { const tr = r.rot.trail; const d = tr.map((p, i) => `${i ? 'L' : 'M'}${X(p.ratio)},${Y(p.mom)}`).join(''); const last = tr.at(-1); return (
-        <g key={r.s}><path d={d} fill="none" stroke={QC[r.rot.quadrant]} strokeWidth="1" opacity="0.6" />{tr.slice(0, -1).map((p, i) => <circle key={i} cx={X(p.ratio)} cy={Y(p.mom)} r="1.6" fill={QC[r.rot.quadrant]} opacity="0.5" />)}<circle cx={X(last.ratio)} cy={Y(last.mom)} r="4" fill={QC[r.rot.quadrant]} /><text x={X(last.ratio) + 6} y={Y(last.mom) + 3} fontSize="10" fill="#e8ebf0">{r.name}</text></g>
+        <g key={r.s}><path d={d} fill="none" stroke={QC[r.rot.quadrant]} strokeWidth="1" opacity="0.6" />{tr.slice(0, -1).map((p, i) => <circle key={i} cx={X(p.ratio)} cy={Y(p.mom)} r="1.6" fill={QC[r.rot.quadrant]} opacity="0.5" />)}<circle cx={X(last.ratio)} cy={Y(last.mom)} r="4" fill={QC[r.rot.quadrant]} /><text x={X(last.ratio) + 6} y={Y(last.mom) + 3} fontSize="10" fill="var(--text)">{r.name}</text></g>
       ); })}
     </svg>
   );
@@ -54,7 +54,7 @@ export default function Sectors({ go }) {
         <div className="t-grid">
           <Panel className="c7" title={`Sector performance vs ${bench}`} info="rs" right={<span className="t-mut">click a column to sort · a row to analyse</span>}>
             <table className="t-tbl">
-              <thead><tr><th>Sector</th>{[['w1', '1W'], ['m1', '1M'], ['m3', '3M'], ['m6', '6M'], ['ytd', 'YTD'], ['rel3', 'vs index 3M']].map(([k, l]) => <th key={k} onClick={() => setSort(k)} style={{ cursor: 'pointer', color: sort === k ? '#ffb000' : undefined }}>{l}</th>)}<th>RS, 6M</th><th>Rotation</th></tr></thead>
+              <thead><tr><th>Sector</th>{[['w1', '1W'], ['m1', '1M'], ['m3', '3M'], ['m6', '6M'], ['ytd', 'YTD'], ['rel3', 'vs index 3M']].map(([k, l]) => <th key={k} onClick={() => setSort(k)} style={{ cursor: 'pointer', color: sort === k ? 'var(--t-amber)' : undefined }}>{l}</th>)}<th>RS, 6M</th><th>Rotation</th></tr></thead>
               <tbody>{sorted.map((r) => r.missing ? <tr key={r.s}><td className="txt">{r.name}</td><td colSpan={8} className="t-dim">no data</td></tr> : (
                 <tr key={r.s} className="click" onClick={() => go('EQ', r.s)} title={`Drivers: ${r.drivers}`}>
                   <td className="txt"><b>{r.name}</b> <span className="t-dim mono">{r.s}</span></td>

@@ -4,7 +4,7 @@ import { useTerminal, useDataset } from '../live.jsx';
 import { Panel, Info, Loading, Err, Pill, cx } from '../ui.jsx';
 import { align } from '../calc.js';
 
-const TT = { contentStyle: { background: '#05070a', border: '1px solid #2a3340', borderRadius: 4, fontSize: 12 }, labelStyle: { color: '#ffb000' } };
+const TT = { contentStyle: { background: 'var(--t-tip)', border: '1px solid var(--line2)', borderRadius: 4, fontSize: 12 }, labelStyle: { color: 'var(--t-amber)' } };
 
 export default function Breadth() {
   const { api } = useTerminal();
@@ -31,7 +31,7 @@ export default function Breadth() {
   void align;
   return (
     <>
-      <div className="t-title"><h1>BRDTH · Market breadth</h1><p>Is the move broad or carried by a handful of giants? Built from {basket === 'us' ? '100 large US stocks' : 'the NIFTY 50 stocks'} as a stand-in for the full index.</p><div className="t-seg">{[['us', 'US · 100'], ['in', 'INDIA · NIFTY 50']].map(([k, l]) => <button key={k} className={cx(basket === k && 'on')} onClick={() => setBasket(k)}>{l}</button>)}</div><Info k="breadth" /></div>
+      <div className="t-title"><h1>BRDTH · Market breadth</h1><p>Is the move broad or carried by a handful of giants? Built from {basket === 'us' ? '98 large US stocks' : 'the NIFTY 50 stocks'} as a stand-in for the full index.</p><div className="t-seg">{[['us', 'US · 98 LARGE CAPS'], ['in', 'INDIA · NIFTY 50']].map(([k, l]) => <button key={k} className={cx(basket === k && 'on')} onClick={() => setBasket(k)}>{l}</button>)}</div><Info k="breadth" /></div>
       {B.loading && !B.data ? <Loading what="breadth" /> : B.error && !B.data ? <Err msg={B.error} retry={() => B.reload(true)} /> : B.data?.building ? (
         <Panel title="Building the basket"><div className="t-mut">Loading {B.data.progress ? `${B.data.progress.done} of ${B.data.progress.total}` : ''} stock histories on the server (within the shared request budget, so it takes a few minutes the first time; then it refreshes every 2 hours). This page checks back every 15 seconds.{B.data.progress?.error ? ` Last attempt failed: ${B.data.progress.error}` : ''}</div></Panel>
       ) : last && (
@@ -46,29 +46,29 @@ export default function Breadth() {
           </Panel>
           <Panel className="c6" title="Advance/decline line vs the index" info="adLine">
             <div style={{ height: 220 }}><ResponsiveContainer><LineChart data={chart} margin={{ left: 0, right: 6, top: 6, bottom: 0 }}>
-              <CartesianGrid stroke="#121820" /><XAxis dataKey="d" tick={{ fontSize: 10, fill: '#7d8896' }} minTickGap={50} tickFormatter={(d) => d.slice(2, 7)} /><YAxis yAxisId="a" tick={{ fontSize: 10, fill: '#7d8896' }} width={40} /><YAxis yAxisId="i" orientation="right" domain={['auto', 'auto']} tick={{ fontSize: 10, fill: '#7d8896' }} width={50} tickFormatter={(v) => v.toLocaleString()} /><Tooltip {...TT} />
-              <Line yAxisId="a" dataKey="adLine" name="A/D line" stroke="#ffb000" dot={false} strokeWidth={1.6} /><Line yAxisId="i" dataKey="idx" name={idx === '^GSPC' ? 'S&P 500' : 'NIFTY 50'} stroke="#4fc3f7" dot={false} strokeWidth={1.2} />
+              <CartesianGrid stroke="var(--t-grid)" /><XAxis dataKey="d" tick={{ fontSize: 10, fill: 'var(--muted)' }} minTickGap={50} tickFormatter={(d) => d.slice(2, 7)} /><YAxis yAxisId="a" tick={{ fontSize: 10, fill: 'var(--muted)' }} width={40} /><YAxis yAxisId="i" orientation="right" domain={['auto', 'auto']} tick={{ fontSize: 10, fill: 'var(--muted)' }} width={50} tickFormatter={(v) => v.toLocaleString()} /><Tooltip {...TT} />
+              <Line yAxisId="a" dataKey="adLine" name="A/D line" stroke="var(--t-amber)" dot={false} strokeWidth={1.6} /><Line yAxisId="i" dataKey="idx" name={idx === '^GSPC' ? 'S&P 500' : 'NIFTY 50'} stroke="var(--t-cyan)" dot={false} strokeWidth={1.2} />
             </LineChart></ResponsiveContainer></div>
             <div className="t-note"><span className="t-amb">— A/D line</span> (left) · <span className="t-cy">— index</span> (right). Healthy rallies have both rising.</div>
           </Panel>
           <Panel className="c6" title="% of stocks above their 50- and 200-day averages" info="pct50">
             <div style={{ height: 220 }}><ResponsiveContainer><LineChart data={chart} margin={{ left: 0, right: 6, top: 6, bottom: 0 }}>
-              <CartesianGrid stroke="#121820" /><XAxis dataKey="d" tick={{ fontSize: 10, fill: '#7d8896' }} minTickGap={50} tickFormatter={(d) => d.slice(2, 7)} /><YAxis domain={[0, 100]} tick={{ fontSize: 10, fill: '#7d8896' }} width={30} /><ReferenceLine y={70} stroke="#22d36b" strokeDasharray="3 4" /><ReferenceLine y={30} stroke="#ff4d4f" strokeDasharray="3 4" /><Tooltip {...TT} formatter={(v) => `${v?.toFixed(0)}%`} />
-              <Line dataKey="pct50" name="Above 50-day" stroke="#ffb000" dot={false} strokeWidth={1.5} /><Line dataKey="pct200" name="Above 200-day" stroke="#b39ddb" dot={false} strokeWidth={1.5} />
+              <CartesianGrid stroke="var(--t-grid)" /><XAxis dataKey="d" tick={{ fontSize: 10, fill: 'var(--muted)' }} minTickGap={50} tickFormatter={(d) => d.slice(2, 7)} /><YAxis domain={[0, 100]} tick={{ fontSize: 10, fill: 'var(--muted)' }} width={30} /><ReferenceLine y={70} stroke="var(--t-up)" strokeDasharray="3 4" /><ReferenceLine y={30} stroke="var(--t-dn)" strokeDasharray="3 4" /><Tooltip {...TT} formatter={(v) => `${v?.toFixed(0)}%`} />
+              <Line dataKey="pct50" name="Above 50-day" stroke="var(--t-amber)" dot={false} strokeWidth={1.5} /><Line dataKey="pct200" name="Above 200-day" stroke="var(--t-violet)" dot={false} strokeWidth={1.5} />
             </LineChart></ResponsiveContainer></div>
-            <div className="t-note"><span className="t-amb">— 50-day</span> · <span style={{ color: '#b39ddb' }}>— 200-day</span>. Above 70% = strong participation; below 30% = washed out (often near lows).</div>
+            <div className="t-note"><span className="t-amb">— 50-day</span> · <span style={{ color: 'var(--t-violet)' }}>— 200-day</span>. Above 70% = strong participation; below 30% = washed out (often near lows).</div>
           </Panel>
           <Panel className="c6" title="McClellan oscillator & summation" info="mcclellan">
             <div style={{ height: 200 }}><ResponsiveContainer><ComposedChart data={chart} margin={{ left: 0, right: 6, top: 6, bottom: 0 }}>
-              <CartesianGrid stroke="#121820" /><XAxis dataKey="d" tick={{ fontSize: 10, fill: '#7d8896' }} minTickGap={50} tickFormatter={(d) => d.slice(2, 7)} /><YAxis yAxisId="o" tick={{ fontSize: 10, fill: '#7d8896' }} width={40} /><YAxis yAxisId="s" orientation="right" tick={{ fontSize: 10, fill: '#7d8896' }} width={50} /><ReferenceLine yAxisId="o" y={0} stroke="#56606d" /><Tooltip {...TT} formatter={(v) => v?.toFixed(1)} />
-              <Bar yAxisId="o" dataKey="mco" name="Oscillator" fill="#4fc3f7" /><Line yAxisId="s" dataKey="mcs" name="Summation" stroke="#ffb000" dot={false} strokeWidth={1.4} />
+              <CartesianGrid stroke="var(--t-grid)" /><XAxis dataKey="d" tick={{ fontSize: 10, fill: 'var(--muted)' }} minTickGap={50} tickFormatter={(d) => d.slice(2, 7)} /><YAxis yAxisId="o" tick={{ fontSize: 10, fill: 'var(--muted)' }} width={40} /><YAxis yAxisId="s" orientation="right" tick={{ fontSize: 10, fill: 'var(--muted)' }} width={50} /><ReferenceLine yAxisId="o" y={0} stroke="var(--dim)" /><Tooltip {...TT} formatter={(v) => v?.toFixed(1)} />
+              <Bar yAxisId="o" dataKey="mco" name="Oscillator" fill="var(--t-cyan)" /><Line yAxisId="s" dataKey="mcs" name="Summation" stroke="var(--t-amber)" dot={false} strokeWidth={1.4} />
             </ComposedChart></ResponsiveContainer></div>
             <div className="t-note">Calculated on ratio-adjusted net advances so a 50–100 stock basket scales like a full index. Approximate.</div>
           </Panel>
           <Panel className="c6" title="New 52-week highs vs lows" info="newHighs">
             <div style={{ height: 200 }}><ResponsiveContainer><ComposedChart data={chart} margin={{ left: 0, right: 6, top: 6, bottom: 0 }}>
-              <CartesianGrid stroke="#121820" /><XAxis dataKey="d" tick={{ fontSize: 10, fill: '#7d8896' }} minTickGap={50} tickFormatter={(d) => d.slice(2, 7)} /><YAxis tick={{ fontSize: 10, fill: '#7d8896' }} width={30} /><Tooltip {...TT} />
-              <Bar dataKey="nh" name="New highs" fill="#22d36b" /><Bar dataKey="nl" name="New lows" fill="#ff4d4f" />
+              <CartesianGrid stroke="var(--t-grid)" /><XAxis dataKey="d" tick={{ fontSize: 10, fill: 'var(--muted)' }} minTickGap={50} tickFormatter={(d) => d.slice(2, 7)} /><YAxis tick={{ fontSize: 10, fill: 'var(--muted)' }} width={30} /><Tooltip {...TT} />
+              <Bar dataKey="nh" name="New highs" fill="var(--t-up)" /><Bar dataKey="nl" name="New lows" fill="var(--t-dn)" />
             </ComposedChart></ResponsiveContainer></div>
             {B.data.failed?.length > 0 && <div className="t-note">Couldn’t load: {B.data.failed.slice(0, 12).join(', ')}{B.data.failed.length > 12 ? '…' : ''}</div>}
           </Panel>

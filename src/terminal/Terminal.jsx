@@ -1,9 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { BookOpen } from 'lucide-react';
+import { BookOpen, Sun, Moon } from 'lucide-react';
 import './terminal.css';
 import { TerminalProvider, useTerminal, useNow } from './live.jsx';
-import { Info, cx, fmt, Chg, EXCHANGES, exchangeState, globexOpen } from './ui.jsx';
+import { Info, cx, fmt, Chg, EXCHANGES, exchangeState, globexOpen, useTermTheme, Loading } from './ui.jsx';
+import { Drawer } from './charts.jsx';
+const GlobeMod = lazy(() => import('./modules/Globe.jsx')); // three.js is large: load it only for the globe
+import Heat from './modules/Heat.jsx';
+import Movers from './modules/Movers.jsx';
+import ChartWall from './modules/ChartWall.jsx';
+import Perf from './modules/Perf.jsx';
+import FXC from './modules/FXC.jsx';
 import World from './modules/World.jsx';
 import Economy from './modules/Economy.jsx';
 import Regime from './modules/Regime.jsx';
@@ -21,11 +28,18 @@ import Desk from './modules/Desk.jsx';
 import Learn from './modules/Learn.jsx';
 
 export const MODULES = [
-  { code: 'WORLD', label: 'Market monitor', group: 'Markets', C: World, desc: 'Global indices, rates, FX, commodities, crypto, volatility; risk-on / risk-off' },
+  { code: 'GLOBE', label: '3D world', group: 'Live', C: GlobeMod, desc: 'Rotating globe: every market, currency and commodity on the map, pulsing as prices tick' },
+  { code: 'MON', label: 'Market monitor', group: 'Live', C: World, desc: 'Global indices, rates, FX, commodities, crypto, volatility; risk-on / risk-off' },
+  { code: 'HEAT', label: 'Heat maps', group: 'Live', C: Heat, desc: 'World → index → sector → stock heat maps, live' },
+  { code: 'MOVE', label: 'Top movers', group: 'Live', C: Movers, desc: 'Biggest gainers and losers across every tracked market, live' },
+  { code: 'CHART', label: 'Chart wall', group: 'Live', C: ChartWall, desc: 'Up to 9 live charts side by side, 15-minute to weekly' },
+  { code: 'PERF', label: 'Performance', group: 'Live', C: Perf, desc: 'Every market’s return over 1 day to 1 year, as a heat matrix' },
+  { code: 'FXC', label: 'Currency matrix', group: 'Live', C: FXC, desc: 'Live cross rates and currency strength' },
+  { code: 'NEWS', label: 'Live news', group: 'Live', C: NewsMod, desc: 'Central banks, US, India and global headlines as they arrive' },
   { code: 'ECO', label: 'Economy', group: 'Macro', C: Economy, desc: 'Inflation, growth, jobs, rates, liquidity, credit, FX, commodities, fiscal, global' },
   { code: 'REGIME', label: 'Regime & outlook', group: 'Macro', C: Regime, desc: 'Growth × inflation regime, policy, conditions; what followed in the past' },
   { code: 'CAL', label: 'Calendar', group: 'Macro', C: Calendar, desc: 'Economic releases, US release dates, Treasury auctions' },
-  { code: 'DESK', label: 'Gold & Nasdaq desk', group: 'Macro', C: Desk, desc: 'The Macro desk: outlook, events, drivers, regimes, positioning and news for XAUUSD and NQ' },
+  { code: 'DESK', label: 'Gold & Nasdaq desk', group: 'Macro', C: Desk, desc: 'XAUUSD and NQ: outlook, events, drivers, regimes, positioning and news' },
   { code: 'SECT', label: 'Sectors & rotation', group: 'Markets', C: Sectors, desc: 'US and India sector performance, relative strength and rotation' },
   { code: 'BRDTH', label: 'Breadth', group: 'Markets', C: Breadth, desc: 'Advance/decline, % above 50/200-day, new highs/lows, McClellan' },
   { code: 'SENT', label: 'Risk appetite', group: 'Markets', C: Sentiment, desc: 'VIX term structure, credit, cyclicals vs defensives, safe havens' },
@@ -34,10 +48,9 @@ export const MODULES = [
   { code: 'SCORE', label: 'Scorecard & plan', group: 'Research', C: Score, desc: 'Weighted research score, 32-point checklist, rules-based trade plan' },
   { code: 'QUANT', label: 'Quant lab', group: 'Research', C: Quant, desc: 'Correlation matrix, risk statistics, cointegration, risk parity' },
   { code: 'RISK', label: 'Sizing & portfolio', group: 'Research', C: Risk, desc: 'Position sizing, portfolio exposure, beta and value at risk' },
-  { code: 'NEWS', label: 'Live news', group: 'Markets', C: NewsMod, desc: 'Central banks, US, India and global headlines as they arrive' },
   { code: 'LEARN', label: 'Process & glossary', group: 'Research', C: Learn, desc: 'The institutional process, what to check when, and every term explained' },
 ];
-const ALIAS = { HOME: 'WORLD', WEI: 'WORLD', MON: 'WORLD', MACRO: 'ECO', ECON: 'ECO', CURVE: 'ECO', GC: 'DESK', XAU: 'DESK', GOLD: 'DESK', SECTOR: 'SECT', ROT: 'SECT', COT: 'FLOW', POS: 'FLOW', VIX: 'SENT', RISKON: 'SENT', CORR: 'QUANT', SIZE: 'RISK', PLAN: 'SCORE', CHECK: 'SCORE', TOP: 'NEWS', N: 'NEWS', HELP: 'LEARN', GLOSS: 'LEARN', BREADTH: 'BRDTH' };
+const ALIAS = { HOME: 'GLOBE', WORLD: 'GLOBE', MAP: 'GLOBE', WEI: 'MON', MONITOR: 'MON', TREE: 'HEAT', HEATMAP: 'HEAT', IMAP: 'HEAT', MOVERS: 'MOVE', MOV: 'MOVE', CHARTS: 'CHART', WALL: 'CHART', G: 'CHART', PERFORMANCE: 'PERF', RET: 'PERF', FX: 'FXC', FXIP: 'FXC', CCY: 'FXC', MACRO: 'ECO', ECON: 'ECO', CURVE: 'ECO', GC: 'DESK', XAU: 'DESK', GOLD: 'DESK', SECTOR: 'SECT', ROT: 'SECT', COT: 'FLOW', POS: 'FLOW', VIX: 'SENT', RISKON: 'SENT', CORR: 'QUANT', SIZE: 'RISK', PLAN: 'SCORE', CHECK: 'SCORE', TOP: 'NEWS', N: 'NEWS', HELP: 'LEARN', GLOSS: 'LEARN', BREADTH: 'BRDTH' };
 const TAPE = ['^GSPC', '^NDX', '^DJI', '^NSEI', '^BSESN', '^NSEBANK', '^GDAXI', '^FTSE', '^N225', '^HSI', 'GC=F', 'SI=F', 'CL=F', 'DX-Y.NYB', 'EURUSD=X', 'USDJPY=X', 'USDINR=X', '^TNX', '^VIX', 'BTC-USD'];
 const TAPE_NAME = { '^GSPC': 'SPX', '^NDX': 'NDX', '^DJI': 'DOW', '^NSEI': 'NIFTY', '^BSESN': 'SENSEX', '^NSEBANK': 'BANKNIFTY', '^GDAXI': 'DAX', '^FTSE': 'FTSE', '^N225': 'NIKKEI', '^HSI': 'HSI', 'GC=F': 'GOLD', 'SI=F': 'SILVER', 'CL=F': 'WTI', 'DX-Y.NYB': 'DXY', 'EURUSD=X': 'EURUSD', 'USDJPY=X': 'USDJPY', 'USDINR=X': 'USDINR', '^TNX': 'UST10Y', '^VIX': 'VIX', 'BTC-USD': 'BTC' };
 
@@ -57,20 +70,21 @@ export default function Terminal() {
 
 function Shell() {
   const params = useParams();
-  const nav = useNavigate();
+  const { go } = useTerminal();
+  const [theme, setTheme] = useTermTheme();
   const [fnRaw, ...argParts] = (params['*'] || '').split('/');
-  const fn = (fnRaw || 'WORLD').toUpperCase();
+  const raw = (fnRaw || 'GLOBE').toUpperCase();
+  const fn = ALIAS[raw] || raw;
   const arg = argParts.length ? decodeURIComponent(argParts.join('/')) : null;
   const mod = MODULES.find((m) => m.code === fn) || MODULES[0];
-  const go = (f, a) => nav(`/terminal/${f.toLowerCase()}${a ? `/${encodeURIComponent(a)}` : ''}`);
   const main = useRef(null);
   useEffect(() => { main.current?.scrollTo(0, 0); }, [fn, arg]);
   useEffect(() => { document.title = `${mod.code}${arg ? ` ${arg}` : ''} · Terminal`; return () => { document.title = 'Trade Pursuit'; }; }, [mod.code, arg]);
-  const groups = ['Markets', 'Macro', 'Research'];
+  const groups = ['Live', 'Macro', 'Markets', 'Research'];
   return (
-    <div className="term">
-      <TopBar go={go} current={mod.code} />
-      <Tape go={go} />
+    <div className={cx('term', theme === 'dark' && 'dark')}>
+      <TopBar go={go} current={mod.code} theme={theme} setTheme={setTheme} />
+      <Tape />
       <div className="t-body">
         <nav className="t-nav" aria-label="Terminal functions">
           {groups.map((g) => (
@@ -82,14 +96,15 @@ function Shell() {
             </div>
           ))}
         </nav>
-        <main className="t-main" ref={main}><mod.C arg={arg} go={go} /></main>
+        <main className="t-main" ref={main}><div key={mod.code + (arg || '')}><Suspense fallback={<Loading what="3D globe" />}><mod.C arg={arg} go={go} /></Suspense></div></main>
       </div>
       <Footer />
+      <Drawer />
     </div>
   );
 }
 
-function TopBar({ go, current }) {
+function TopBar({ go, current, theme, setTheme }) {
   const nav = useNavigate();
   const now = useNow();
   const { conn, lastEvent, demo } = useTerminal();
@@ -98,20 +113,20 @@ function TopBar({ go, current }) {
   const [hi, setHi] = useState(0);
   const inp = useRef(null);
   useEffect(() => {
-    const key = (e) => { if ((e.key === '/' || (e.key === 'k' && (e.metaKey || e.ctrlKey))) && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') { e.preventDefault(); inp.current?.focus(); } };
+    const key = (e) => { if ((e.key === '/' || (e.key === 'k' && (e.metaKey || e.ctrlKey))) && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) { e.preventDefault(); inp.current?.focus(); } };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   }, []);
   const sug = useMemo(() => {
     const q = cmd.trim().toUpperCase();
     const list = MODULES.filter((m) => !q || m.code.startsWith(q.split(' ')[0]) || m.label.toUpperCase().includes(q)).map((m) => ({ code: m.code, label: m.label, run: () => go(m.code) }));
-    if (q && /^[A-Z0-9^.\-=&_]{1,25}$/.test(q) && !MODULES.some((m) => m.code === q)) list.unshift({ code: q, label: `Security analysis for ${q}`, run: () => go('EQ', q) });
-    return list.slice(0, 9);
+    if (q && /^[A-Z0-9^.\-=&_]{1,25}$/.test(q) && !MODULES.some((m) => m.code === q) && !ALIAS[q]) list.unshift({ code: q, label: `Security analysis for ${q}`, run: () => go('EQ', q) });
+    return list.slice(0, 10);
   }, [cmd, go]);
   const submit = (e) => {
     e.preventDefault();
-    if (focus && sug[hi] && cmd.trim() && !parseCommand(cmd)) { sug[hi].run(); }
-    else { const p = parseCommand(cmd); if (p) go(p.fn, p.arg); else if (sug[hi]) sug[hi].run(); }
+    const p = parseCommand(cmd);
+    if (p) go(p.fn, p.arg); else if (sug[hi]) sug[hi].run();
     setCmd(''); inp.current?.blur();
   };
   const live = conn === 'live';
@@ -119,7 +134,7 @@ function TopBar({ go, current }) {
     <header className="t-top">
       <div className="t-logo"><i />TP TERMINAL</div>
       <form className="t-cmd" onSubmit={submit}>
-        <input ref={inp} value={cmd} placeholder={`${current} · type a function or symbol (AAPL, RELIANCE.NS, ECO)  /`} onChange={(e) => { setCmd(e.target.value); setHi(0); }}
+        <input ref={inp} value={cmd} placeholder={`${current} · type a function or symbol (AAPL, RELIANCE.NS, HEAT)  /`} onChange={(e) => { setCmd(e.target.value); setHi(0); }}
           onFocus={() => setFocus(true)} onBlur={() => setTimeout(() => setFocus(false), 150)} spellCheck={false} aria-label="Command"
           onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); setHi((h) => Math.min(sug.length - 1, h + 1)); } if (e.key === 'ArrowUp') { e.preventDefault(); setHi((h) => Math.max(0, h - 1)); } if (e.key === 'Escape') inp.current?.blur(); }} />
         <button className="go" type="submit">GO</button>
@@ -135,16 +150,17 @@ function TopBar({ go, current }) {
         {lastEvent && <span className="t-dim">· {Math.max(0, Math.round((now - lastEvent) / 1000))}s</span>}
         <Info k="live" />
       </div>
+      <button className="t-theme" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} title={theme === 'dark' ? 'Light theme' : 'Dark theme'} aria-label="Switch theme">{theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}</button>
       <button className="t-switch" onClick={() => nav('/')} title="Back to the journal"><BookOpen size={14} /> Journal</button>
     </header>
   );
 }
 
-function Tape({ go }) {
-  const { quotes, version } = useTerminal();
+function Tape() {
+  const { quotes, version, openChart } = useTerminal();
   const items = useMemo(() => TAPE.map((s) => quotes.get(s)).filter(Boolean), [version]); // eslint-disable-line
-  if (!items.length) return <div className="t-tape"><span className="t-dim" style={{ paddingLeft: 12 }}>Waiting for prices…</span></div>;
-  const row = items.map((q) => <span key={q.s} onClick={() => go('EQ', q.s)} style={{ cursor: 'pointer' }}><b>{TAPE_NAME[q.s] || q.s}</b>{fmt(q.p)} <Chg v={q.chp} /></span>);
+  if (!items.length) return <div className="t-tape"><span style={{ paddingLeft: 12, opacity: 0.6 }}>Waiting for prices…</span></div>;
+  const row = items.map((q) => <span key={q.s} onClick={() => openChart(q.s, q.n)} style={{ cursor: 'pointer' }}><b>{TAPE_NAME[q.s] || q.s}</b>{fmt(q.p)} <Chg v={q.chp} /></span>);
   return <div className="t-tape"><div className="t-tape-in">{row}{row}</div></div>;
 }
 
@@ -153,10 +169,10 @@ function Footer() {
   return (
     <footer className="t-foot">
       <span><b>FEED</b> {demo ? 'sample (preview)' : conn}</span>
-      {status && <span><b>QUOTES</b> {status.quotes}/{status.symbols} · {status.mode === 'batch' ? `batch, ~${Math.round((status.symbols / 20) * (status.stepSeconds || 5) * 1.5)}s cycle` : status.mode === 'single' ? 'single-symbol mode (slower)' : status.mode}</span>}
+      {status && <span><b>QUOTES</b> {status.quotes}/{status.symbols} · {status.mode === 'batch' ? 'batch mode' : status.mode === 'single' ? 'single-symbol mode (slower)' : status.mode}</span>}
       {status?.budget && <span><b>YAHOO</b> {status.budget.usedLastMinute}/{status.budget.limit} req/min{status.budget.paused ? ' · paused (rate limit)' : ''}</span>}
       <span><b>NEWS</b> {news.length} headlines{status?.news?.failed ? ` · ${status.news.failed} feeds down` : ''}</span>
-      <span style={{ marginLeft: 'auto' }}>Free sources can be delayed by the exchange · statistics, not financial advice · press / to type a command</span>
+      <span style={{ marginLeft: 'auto' }}>Click any price for its chart · free sources can be delayed · statistics, not financial advice · / to type a command</span>
     </footer>
   );
 }

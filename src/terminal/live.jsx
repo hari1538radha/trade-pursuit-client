@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useApp } from '../store/AppContext.jsx';
 
 const Ctx = createContext(null);
@@ -15,6 +16,12 @@ export function TerminalProvider({ children }) {
   const [lastEvent, setLastEvent] = useState(null);
   const [now, setNow] = useState(Date.now());
   const cache = useRef(new Map());
+  const nav = useNavigate();
+  const go = useCallback((f, a) => nav(`/terminal/${f.toLowerCase()}${a ? `/${encodeURIComponent(a)}` : ''}`), [nav]);
+  const [drawer, setDrawer] = useState(null);
+  const openChart = useCallback((symbol, name) => setDrawer({ symbol, name }), []);
+  const openSeries = useCallback((id, series) => setDrawer({ id, series, name: series.name, unit: series.unit, show: series.show }), []);
+  const closeDrawer = useCallback(() => setDrawer(null), []);
 
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   useEffect(() => {
@@ -46,7 +53,7 @@ export function TerminalProvider({ children }) {
   const peek = useCallback((key) => cache.current.get(key)?.data, []);
   const drop = useCallback((key) => cache.current.delete(key), []);
 
-  const value = useMemo(() => ({ quotes: quotes.current, version, news, conn, status, lastEvent, load, peek, drop, api, demo: !!api.demo }), [version, news, conn, status, lastEvent, load, peek, drop, api]);
+  const value = useMemo(() => ({ quotes: quotes.current, version, news, conn, status, lastEvent, load, peek, drop, api, demo: !!api.demo, go, drawer, openChart, openSeries, closeDrawer }), [version, news, conn, status, lastEvent, load, peek, drop, api, go, drawer, openChart, openSeries, closeDrawer]);
   return <Ctx.Provider value={value}><Clock.Provider value={now}>{children}</Clock.Provider></Ctx.Provider>;
 }
 

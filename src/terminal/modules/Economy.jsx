@@ -16,7 +16,7 @@ export const SECTIONS = [
   ['fiscal', 'I · Fiscal', 'How much is the government borrowing?'],
   ['global', 'J · Global', 'What is happening outside the US?'],
 ];
-const TT = { contentStyle: { background: '#05070a', border: '1px solid #2a3340', borderRadius: 4, fontSize: 12 }, labelStyle: { color: '#ffb000' } };
+const TT = { contentStyle: { background: 'var(--t-tip)', border: '1px solid var(--line2)', borderRadius: 4, fontSize: 12 }, labelStyle: { color: 'var(--t-amber)' } };
 const per = (pts) => { if (pts.length < 3) return 12; const d = (Date.parse(pts.at(-1)[0]) - Date.parse(pts.at(-3)[0])) / 2 / 864e5; return d < 10 ? 52 : d < 45 ? 12 : d < 120 ? 4 : 1; };
 
 /** The series as shown (level, % on a year, or change), oldest first */
@@ -31,19 +31,20 @@ export function rowFor(id, s) {
   const k = per(s.points), last = x.at(-1), prev = x.at(-2), yr = x[Math.max(0, x.length - 1 - k)];
   const hist = x.slice(-10 * k).map((p) => p[1]);
   const z = hist.length > 8 && sd(hist) ? (last[1] - mean(hist)) / sd(hist) : null;
-  return { id, name: s.name, unit: s.show === 'yoy' ? '%' : s.unit, show: s.show, hot: s.hot, date: last[0], v: last[1], prev: prev?.[1], d: prev ? last[1] - prev[1] : null, y: yr ? last[1] - yr[1] : null, z, spark: x.slice(-3 * k), freq: k };
+  return { id, src: s, name: s.name, unit: s.show === 'yoy' ? '%' : s.unit, show: s.show, hot: s.hot, date: last[0], v: last[1], prev: prev?.[1], d: prev ? last[1] - prev[1] : null, y: yr ? last[1] - yr[1] : null, z, spark: x.slice(-3 * k), freq: k };
 }
 const unitTxt = (r, v) => (v == null ? '—' : r.unit === '%' ? `${v.toFixed(2)}%` : r.unit === 'k' ? `${Math.round(v).toLocaleString()}k` : r.unit === '$bn' ? `$${Math.round(v).toLocaleString()}bn` : r.unit === '₹' ? `₹${v.toFixed(2)}` : r.unit === '$' ? `$${v.toFixed(2)}` : r.unit === '$/t' ? `$${Math.round(v).toLocaleString()}` : fmt(v, 2));
 const fmtD = (d, f) => (f >= 52 ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : f >= 12 ? d.slice(0, 7) : `${d.slice(0, 4)} Q${Math.floor(+d.slice(5, 7) / 3) + 1}`);
 
 function SectionTable({ rows }) {
+  const { openSeries } = useTerminal();
   return (
     <table className="t-tbl">
       <thead><tr><th>Indicator</th><th>Latest</th><th>Prev.</th><th>Chg</th><th>1y chg</th><th>vs 10y</th><th>3 years</th><th>As of</th></tr></thead>
       <tbody>{rows.map((r) => {
         const dir = r.d == null ? 0 : Math.sign(r.d);
         return (
-          <tr key={r.id}>
+          <tr key={r.id} className="click" title="Click for the full history" onClick={(e) => { if (e.target.closest('.t-info')) return; openSeries(r.id, { name: r.name, unit: r.unit, show: r.show, points: shown(r.src) }); }}>
             <td className="txt"><span className="t-row" style={{ gap: 4, flexWrap: 'nowrap' }}>{r.name}<Info k={r.id} /></span></td>
             <td><b>{unitTxt(r, r.v)}</b></td>
             <td className="t-mut">{unitTxt(r, r.prev)}</td>
@@ -123,8 +124,8 @@ export default function Economy() {
         {(sec === 'all' || sec === 'rates') && curve?.length > 3 && (
           <Panel className="c6" title="US Treasury yield curve" info="curve" right={<span className="t-mut">now · 1 month ago · 1 year ago</span>}>
             <div style={{ height: 230 }}><ResponsiveContainer><LineChart data={curve} margin={{ left: 0, right: 8, top: 8, bottom: 0 }}>
-              <CartesianGrid stroke="#121820" /><XAxis dataKey="m" tick={{ fontSize: 11, fill: '#7d8896' }} /><YAxis domain={['auto', 'auto']} tick={{ fontSize: 11, fill: '#7d8896' }} width={36} tickFormatter={(v) => `${v.toFixed(1)}%`} /><Tooltip {...TT} formatter={(v) => `${v?.toFixed(2)}%`} />
-              <Line dataKey="y1" name="1 year ago" stroke="#56606d" strokeDasharray="4 4" dot={false} /><Line dataKey="m1" name="1 month ago" stroke="#4fc3f7" strokeWidth={1.2} dot={false} /><Line dataKey="now" name="Now" stroke="#ffb000" strokeWidth={2.2} dot />
+              <CartesianGrid stroke="var(--t-grid)" /><XAxis dataKey="m" tick={{ fontSize: 11, fill: 'var(--muted)' }} /><YAxis domain={['auto', 'auto']} tick={{ fontSize: 11, fill: 'var(--muted)' }} width={36} tickFormatter={(v) => `${v.toFixed(1)}%`} /><Tooltip {...TT} formatter={(v) => `${v?.toFixed(2)}%`} />
+              <Line dataKey="y1" name="1 year ago" stroke="var(--dim)" strokeDasharray="4 4" dot={false} /><Line dataKey="m1" name="1 month ago" stroke="var(--t-cyan)" strokeWidth={1.2} dot={false} /><Line dataKey="now" name="Now" stroke="var(--t-amber)" strokeWidth={2.2} dot />
             </LineChart></ResponsiveContainer></div>
             <div className="t-note">Shape change matters more than level: short rates falling fastest = cuts priced (bull steepening); long rates rising fastest = inflation or debt worries (bear steepening).</div>
           </Panel>
@@ -132,17 +133,17 @@ export default function Economy() {
         {(sec === 'all' || sec === 'rates') && spreads && (
           <Panel className="c6" title="Curve spreads and real vs nominal" info="T10Y2Y">
             <div style={{ height: 230 }}><ResponsiveContainer><LineChart data={spreads} margin={{ left: 0, right: 8, top: 8, bottom: 0 }}>
-              <CartesianGrid stroke="#121820" /><XAxis dataKey="d" tick={{ fontSize: 10.5, fill: '#7d8896' }} minTickGap={50} tickFormatter={(d) => d.slice(0, 4)} /><YAxis tick={{ fontSize: 11, fill: '#7d8896' }} width={34} tickFormatter={(v) => `${v.toFixed(1)}`} /><Tooltip {...TT} formatter={(v) => `${v?.toFixed(2)}%`} /><ReferenceLine y={0} stroke="#56606d" />
-              <Line dataKey="s2" name="10y − 2y" stroke="#ffb000" dot={false} strokeWidth={1.5} /><Line dataKey="s3" name="10y − 3m" stroke="#b39ddb" dot={false} strokeWidth={1.2} /><Line dataKey="real" name="10y real" stroke="#22d36b" dot={false} strokeWidth={1.2} /><Line dataKey="nom" name="10y nominal" stroke="#4fc3f7" dot={false} strokeWidth={1.2} />
+              <CartesianGrid stroke="var(--t-grid)" /><XAxis dataKey="d" tick={{ fontSize: 10.5, fill: 'var(--muted)' }} minTickGap={50} tickFormatter={(d) => d.slice(0, 4)} /><YAxis tick={{ fontSize: 11, fill: 'var(--muted)' }} width={34} tickFormatter={(v) => `${v.toFixed(1)}`} /><Tooltip {...TT} formatter={(v) => `${v?.toFixed(2)}%`} /><ReferenceLine y={0} stroke="var(--dim)" />
+              <Line dataKey="s2" name="10y − 2y" stroke="var(--t-amber)" dot={false} strokeWidth={1.5} /><Line dataKey="s3" name="10y − 3m" stroke="var(--t-violet)" dot={false} strokeWidth={1.2} /><Line dataKey="real" name="10y real" stroke="var(--t-up)" dot={false} strokeWidth={1.2} /><Line dataKey="nom" name="10y nominal" stroke="var(--t-cyan)" dot={false} strokeWidth={1.2} />
             </LineChart></ResponsiveContainer></div>
-            <div className="t-note"><span className="t-amb">— 10y−2y</span> · <span style={{ color: '#b39ddb' }}>— 10y−3m</span> · <span className="up">— 10y real</span> · <span className="t-cy">— 10y nominal</span> (last 10 years). The gap between nominal and real is market inflation expectations.</div>
+            <div className="t-note"><span className="t-amb">— 10y−2y</span> · <span style={{ color: 'var(--t-violet)' }}>— 10y−3m</span> · <span className="up">— 10y real</span> · <span className="t-cy">— 10y nominal</span> (last 10 years). The gap between nominal and real is market inflation expectations.</div>
           </Panel>
         )}
         {(sec === 'all' || sec === 'liquidity') && liq?.length > 10 && (
           <Panel className="c6" title="Fed net liquidity" info="netLiquidity" right={<Pill tone={liq.at(-1).v > liq[Math.max(0, liq.length - 14)].v ? 'up' : 'dn'}>{liq.at(-1).v > liq[Math.max(0, liq.length - 14)].v ? 'Rising over 3 months' : 'Falling over 3 months'}</Pill>}>
             <div style={{ height: 200 }}><ResponsiveContainer><LineChart data={liq} margin={{ left: 0, right: 8, top: 8, bottom: 0 }}>
-              <CartesianGrid stroke="#121820" /><XAxis dataKey="d" tick={{ fontSize: 10.5, fill: '#7d8896' }} minTickGap={50} tickFormatter={(d) => d.slice(0, 4)} /><YAxis tick={{ fontSize: 11, fill: '#7d8896' }} width={46} tickFormatter={(v) => `${(v / 1000).toFixed(1)}T`} /><Tooltip {...TT} formatter={(v) => `$${Math.round(v).toLocaleString()}bn`} />
-              <Line dataKey="v" name="Net liquidity" stroke="#ffb000" dot={false} strokeWidth={1.6} />
+              <CartesianGrid stroke="var(--t-grid)" /><XAxis dataKey="d" tick={{ fontSize: 10.5, fill: 'var(--muted)' }} minTickGap={50} tickFormatter={(d) => d.slice(0, 4)} /><YAxis tick={{ fontSize: 11, fill: 'var(--muted)' }} width={46} tickFormatter={(v) => `${(v / 1000).toFixed(1)}T`} /><Tooltip {...TT} formatter={(v) => `$${Math.round(v).toLocaleString()}bn`} />
+              <Line dataKey="v" name="Net liquidity" stroke="var(--t-amber)" dot={false} strokeWidth={1.6} />
             </LineChart></ResponsiveContainer></div>
             <div className="t-note">Fed balance sheet − Treasury cash account − reverse repo, last 5 years. A proxy, not the whole story.</div>
           </Panel>

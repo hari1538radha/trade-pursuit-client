@@ -12,8 +12,8 @@ const STEPS = [
   ['Monitor and review', 'Compare what happens with the thesis; update when earnings, data or price change the picture.', 'Hold, add, reduce or exit.', 'CAL · NEWS · journal'],
 ];
 const SCHEDULE = [
-  ['Daily', 'Index trends, Treasury and real yields, dollar, VIX, credit spreads, sector performance, breadth, relative strength, futures positioning, major company news', 'WORLD · SENT · SECT · BRDTH · NEWS'],
-  ['Weekly', 'CFTC positioning, fund flows, sector rotation, breadth trend, volatility trend, liquidity (Fed balance sheet, TGA, reverse repo)', 'FLOW · SECT · ECO (liquidity)'],
+  ['Daily', 'Index trends, Treasury and real yields, dollar, VIX, credit spreads, sector performance, breadth, relative strength, futures positioning, major company news', 'GLOBE · MON · HEAT · MOVE · SENT · SECT · BRDTH · NEWS'],
+  ['Weekly', 'CFTC positioning, fund flows, sector rotation, breadth trend, volatility trend, liquidity (Fed balance sheet, TGA, reverse repo)', 'FLOW · SECT · PERF · ECO (liquidity)'],
   ['Monthly', 'CPI, PPI, jobs, retail sales, industrial production, regional surveys, money supply', 'ECO · REGIME'],
   ['Quarterly', 'GDP, earnings, guidance, filings, sector outlook', 'ECO · EQ (filings)'],
   ['Event-driven', 'Fed, ECB, RBI decisions, CPI and jobs days, earnings, budgets, central-bank speeches, geopolitics', 'CAL · DESK · NEWS'],

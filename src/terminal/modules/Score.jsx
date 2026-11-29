@@ -68,7 +68,7 @@ export default function Score({ arg, go }) {
                 <tr key={k}>
                   <td className="txt">{LABELS[k]} <Info k={INFO[k]} /></td>
                   <td><input className="t-in" type="number" value={weights[k]} onChange={(e) => setWeights((w) => ({ ...w, [k]: Math.max(0, +e.target.value || 0) }))} style={{ width: 52, textAlign: 'right' }} /></td>
-                  <td><input type="range" min="0" max="10" step="0.5" value={scores[k] ?? 5} onChange={(e) => setOver((o) => ({ ...o, [k]: +e.target.value }))} style={{ width: 110, accentColor: '#ffb000' }} /> <b className="mono" style={{ display: 'inline-block', width: 30 }}>{scores[k] == null ? '—' : scores[k].toFixed(1)}</b></td>
+                  <td><input type="range" min="0" max="10" step="0.5" value={scores[k] ?? 5} onChange={(e) => setOver((o) => ({ ...o, [k]: +e.target.value }))} style={{ width: 110, accentColor: 'var(--t-amber)' }} /> <b className="mono" style={{ display: 'inline-block', width: 30 }}>{scores[k] == null ? '—' : scores[k].toFixed(1)}</b></td>
                   <td>{over[k] != null ? <button className="t-btn sm" onClick={() => setOver((o) => { const n = { ...o }; delete n[k]; return n; })} title="Back to the automatic score">AUTO</button> : auto.scores[k] != null ? <Pill tone="cy">auto</Pill> : <Pill>manual</Pill>}</td>
                   <td className="txt t-mut" style={{ fontSize: 11.5 }}>{over[k] != null ? 'Your score' : auto.why[k] || (k === 'revisions' ? 'Analyst estimates aren’t free data: set this yourself' : k === 'fundamentals' ? 'No SEC filings for this listing: set this yourself' : '')}</td>
                 </tr>

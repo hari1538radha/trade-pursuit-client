@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useTerminal, useNow, useDataset } from '../live.jsx';
-import { Panel, Info, Chg, Spark, Age, fmt, cx, Pill } from '../ui.jsx';
+import { Panel, Info, Chg, Spark, Age, fmt, cx, Pill, heat, heatText, AnimNum } from '../ui.jsx';
 import { regimeHistory, QUAD } from '../regime.js';
 
 export const GROUPS = {
@@ -18,7 +18,7 @@ const isYield = (s) => /^\^(IRX|FVX|TNX|TYX)$/.test(s);
 
 /** Live quote table; rows flash green/red when the price changes */
 export function QuoteTable({ symbols, go, compact, showSpark = true }) {
-  const { quotes } = useTerminal();
+  const { quotes, openChart } = useTerminal();
   useNow();
   return (
     <table className="t-tbl">
@@ -28,7 +28,7 @@ export function QuoteTable({ symbols, go, compact, showSpark = true }) {
         if (!q) return <tr key={s}><td className="txt t-dim">{s}</td><td colSpan={showSpark && !compact ? 5 : 4} className="t-dim">waiting…</td></tr>;
         const y = isYield(s);
         return (
-          <tr key={s} className={cx('click', Date.now() - (q.changedAt || 0) < 1300 && (q.dir > 0 ? 'flash-up' : q.dir < 0 ? 'flash-dn' : ''))} onClick={() => go?.('EQ', s)} title={`${q.n} (${s}) · click for analysis`}>
+          <tr key={s} className={cx('click', Date.now() - (q.changedAt || 0) < 1300 && (q.dir > 0 ? 'flash-up' : q.dir < 0 ? 'flash-dn' : ''))} onClick={() => openChart(s, q.n)} title={`${q.n} (${s}) · click for chart`}>
             <td className="txt" style={{ maxWidth: 170, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{q.n}</td>
             <td className="px" key={q.changedAt}>{fmt(q.p, y ? 3 : undefined)}{y ? '%' : ''}</td>
             <td><Chg v={y ? q.ch * 100 : q.ch} dp={y ? 1 : q.p > 1000 ? 1 : 2} suffix={y ? 'bp' : ''} /></td>
@@ -57,18 +57,18 @@ export function riskGauge(quotes) {
 }
 
 export default function World({ go }) {
-  const { quotes, version, news, api } = useTerminal();
+  const { quotes, version, news, api, openChart } = useTerminal();
   const now = useNow();
   const macro = useDataset('macro', () => api.terminal.macro(), { ttl: 6 * 3600e3 });
   const cal = useDataset('calendar', () => api.terminal.calendar(), { ttl: 20 * 60e3 });
   const regime = useMemo(() => (macro.data ? regimeHistory(macro.data, new Date().toISOString().slice(0, 10)).at(-1) : null), [macro.data]);
   const rg = useMemo(() => riskGauge(quotes), [version]); // eslint-disable-line
-  const heat = useMemo(() => [...GROUPS.US.slice(0, 5), ...GROUPS.India.slice(0, 5), ...GROUPS.Europe, ...GROUPS.Asia, 'XLK', 'SMH', 'XLC', 'XLY', 'XLF', 'XLI', 'XLB', 'XLE', 'XLV', 'XLP', 'XLU', 'XLRE'].map((s) => quotes.get(s)).filter(Boolean), [version]); // eslint-disable-line
+  const tiles = useMemo(() => [...GROUPS.US.slice(0, 5), ...GROUPS.India.slice(0, 5), ...GROUPS.Europe, ...GROUPS.Asia, 'XLK', 'SMH', 'XLC', 'XLY', 'XLF', 'XLI', 'XLB', 'XLE', 'XLV', 'XLP', 'XLU', 'XLRE'].map((s) => quotes.get(s)).filter(Boolean), [version]); // eslint-disable-line
   const upcoming = (cal.data?.events || []).filter((e) => Date.parse(e.date) > now - 3600e3 && e.impact === 'high' && ['USD', 'CNY', 'EUR', 'JPY', 'GBP'].includes(e.currency)).slice(0, 7);
   const g = rg.score;
   return (
     <>
-      <div className="t-title"><h1>WORLD · Market monitor</h1><p>Everything that moves right now, across regions and asset classes. Click any row to analyse it.</p><Info k="process" /></div>
+      <div className="t-title"><h1>MON · Market monitor</h1><p>Everything that moves right now, across regions and asset classes. Click any row for its chart.</p><Info k="process" /></div>
       <div className="t-grid">
         <Panel className="c4" title="United States" info="heat"><QuoteTable symbols={GROUPS.US} go={go} /></Panel>
         <Panel className="c4" title="India" info="INDIAVIX"><QuoteTable symbols={GROUPS.India} go={go} /></Panel>
@@ -87,7 +87,7 @@ export default function World({ go }) {
         <Panel className="c4" title="Commodities" info="DCOILWTICO"><QuoteTable symbols={GROUPS.Commodities} go={go} /></Panel>
         <Panel className="c4" title="Volatility & crypto" info="vixTerm"><QuoteTable symbols={[...GROUPS.Volatility, ...GROUPS.Crypto]} go={go} /></Panel>
         <Panel className="c8" title="Heat map · indices and US sectors" info="heat">
-          <div className="t-heat">{heat.map((q) => { const v = q.chp ?? 0, a = Math.min(1, Math.abs(v) / 2.5); return <div key={q.s} onClick={() => go('EQ', q.s)} style={{ background: v >= 0 ? `rgba(34,211,107,${0.12 + a * 0.55})` : `rgba(255,77,79,${0.12 + a * 0.55})` }} title={q.n}><b>{q.n}</b><span>{v > 0 ? '+' : ''}{v.toFixed(2)}%</span></div>; })}</div>
+          <div className="t-heat">{tiles.map((q) => { const v = q.chp ?? 0; return <div key={q.s} onClick={() => openChart(q.s, q.n)} style={{ background: heat(v, 2.5), color: heatText(v, 2.5) }} title={`${q.n} · click for chart`}><b>{q.n}</b><span>{v > 0 ? '+' : ''}{v.toFixed(2)}%</span></div>; })}</div>
         </Panel>
         <Panel className="c4" title="Macro regime" info="regime" right={<button className="t-btn sm" onClick={() => go('REGIME')}>REGIME ›</button>}>
           {!regime ? <div className="t-dim">{macro.error ? `Macro data unavailable: ${macro.error}` : 'Loading macro data…'}</div> : <>

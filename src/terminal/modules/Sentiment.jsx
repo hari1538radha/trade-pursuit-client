@@ -15,7 +15,7 @@ const RATIOS = [
   ['EEM', 'SPY', 'Emerging markets vs US', 'Rising = global risk appetite and a softer dollar', 'riskOnOff'],
   ['SMH', 'SPY', 'Semiconductors vs S&P 500', 'The cycle’s leaders: rising = growth and AI appetite', 'riskOnOff'],
 ];
-const TT = { contentStyle: { background: '#05070a', border: '1px solid #2a3340', borderRadius: 4, fontSize: 12 }, labelStyle: { color: '#ffb000' } };
+const TT = { contentStyle: { background: 'var(--t-tip)', border: '1px solid var(--line2)', borderRadius: 4, fontSize: 12 }, labelStyle: { color: 'var(--t-amber)' } };
 
 export default function Sentiment({ go }) {
   const { api, quotes, version } = useTerminal();
@@ -60,7 +60,7 @@ export default function Sentiment({ go }) {
                 <div className="t-row" style={{ justifyContent: 'space-between' }}><b style={{ fontSize: 12 }}>{r.name}</b><Info k={r.info} text={r.why} title={r.name} /></div>
                 <div className="mono t-dim" style={{ fontSize: 10.5 }}>{r.a} ÷ {r.b}</div>
                 {r.missing ? <div className="t-dim">no data</div> : <>
-                  <div style={{ height: 70 }}><ResponsiveContainer><LineChart data={r.line} margin={{ left: 0, right: 0, top: 4, bottom: 0 }}><XAxis dataKey="d" hide /><YAxis hide domain={['auto', 'auto']} /><Tooltip {...TT} formatter={(v) => fmt(v, 4)} /><Line dataKey="v" stroke={r.m1 >= 0 ? '#22d36b' : '#ff4d4f'} dot={false} strokeWidth={1.4} /></LineChart></ResponsiveContainer></div>
+                  <div style={{ height: 70 }}><ResponsiveContainer><LineChart data={r.line} margin={{ left: 0, right: 0, top: 4, bottom: 0 }}><XAxis dataKey="d" hide /><YAxis hide domain={['auto', 'auto']} /><Tooltip {...TT} formatter={(v) => fmt(v, 4)} /><Line dataKey="v" stroke={r.m1 >= 0 ? 'var(--t-up)' : 'var(--t-dn)'} dot={false} strokeWidth={1.4} /></LineChart></ResponsiveContainer></div>
                   <div className="t-row mono" style={{ fontSize: 11, justifyContent: 'space-between' }}><span>1M <Chg v={r.m1} dp={1} /></span><span>3M <Chg v={r.m3} dp={1} /></span></div>
                 </>}
               </div>

@@ -5,7 +5,7 @@ import { Panel, Info, Loading, Err, Chg, Pill, fmt, fmtBig, cx, Age, DBar } from
 import { technicals, riskStats, betaCorr, fundamentalsView, sma, anchoredVwap } from '../calc.js';
 
 export const benchFor = (sym) => (/\.(NS|BO)$|^\^(NSE|BSE|CNX|INDIAVIX)|NIFTY/.test(sym) ? '^NSEI' : /^\^|=F$|=X$|-USD$/.test(sym) ? '^GSPC' : 'SPY');
-const TT = { contentStyle: { background: '#05070a', border: '1px solid #2a3340', borderRadius: 4, fontSize: 12 }, labelStyle: { color: '#ffb000' } };
+const TT = { contentStyle: { background: 'var(--t-tip)', border: '1px solid var(--line2)', borderRadius: 4, fontSize: 12 }, labelStyle: { color: 'var(--t-amber)' } };
 const RANGES = [['6M', 126], ['1Y', 252], ['3Y', 756], ['10Y', 2520]];
 
 /** Candles with moving averages, swing labels, VWAP from the last swing low, and volume */
@@ -29,14 +29,14 @@ function CandleChart({ bars, tech, show, n }) {
   return (
     <div ref={wrap} style={{ width: '100%' }}>
       <svg width={w} height={H + VH} style={{ display: 'block' }}>
-        {yt.map((v) => <g key={v}><line x1={0} x2={w - padR} y1={Y(v)} y2={Y(v)} stroke="#121820" /><text x={w - padR + 4} y={Y(v) + 3} fontSize="10" fill="#7d8896" fontFamily="monospace">{fmt(v)}</text></g>)}
-        {lv.map(([l, v]) => <g key={l}><line x1={0} x2={w - padR} y1={Y(v)} y2={Y(v)} stroke="#4fc3f7" strokeDasharray="3 4" opacity="0.6" /><text x={w - padR + 4} y={Y(v) - 2} fontSize="9.5" fill="#4fc3f7" fontFamily="monospace">{l}</text></g>)}
-        {view.map((b, i) => { const up = b[4] >= b[1], col = up ? '#22d36b' : '#ff4d4f'; return <g key={b[0]}><line x1={X(i)} x2={X(i)} y1={Y(b[2])} y2={Y(b[3])} stroke={col} /><rect x={X(i) - Math.max(0.5, cw * 0.32)} width={Math.max(1, cw * 0.64)} y={Y(Math.max(b[1], b[4]))} height={Math.max(1, Math.abs(Y(b[1]) - Y(b[4])))} fill={col} /><rect x={X(i) - Math.max(0.5, cw * 0.32)} width={Math.max(1, cw * 0.64)} y={H + VH - (b[5] / vmax) * (VH - 6)} height={(b[5] / vmax) * (VH - 6)} fill={col} opacity="0.35" /></g>; })}
-        {show.ma && <><polyline points={line(ma.s20)} fill="none" stroke="#ffb000" strokeWidth="1.1" /><polyline points={line(ma.s50)} fill="none" stroke="#4fc3f7" strokeWidth="1.2" /><polyline points={line(ma.s200)} fill="none" stroke="#b39ddb" strokeWidth="1.4" /></>}
-        {vw && <polyline points={line(vw)} fill="none" stroke="#ffffff" strokeWidth="1" strokeDasharray="5 3" opacity="0.7" />}
-        {show.swings && sw.map((s) => <text key={s.d + s.type} x={X(s.i - from)} y={s.type === 'H' ? Y(s.price) - 5 : Y(s.price) + 12} fontSize="9.5" textAnchor="middle" fill={/HH|HL/.test(s.label) ? '#22d36b' : /LH|LL/.test(s.label) ? '#ff4d4f' : '#7d8896'} fontFamily="monospace">{s.label}</text>)}
+        {yt.map((v) => <g key={v}><line x1={0} x2={w - padR} y1={Y(v)} y2={Y(v)} stroke="var(--t-grid)" /><text x={w - padR + 4} y={Y(v) + 3} fontSize="10" fill="var(--muted)" fontFamily="monospace">{fmt(v)}</text></g>)}
+        {lv.map(([l, v]) => <g key={l}><line x1={0} x2={w - padR} y1={Y(v)} y2={Y(v)} stroke="var(--t-cyan)" strokeDasharray="3 4" opacity="0.6" /><text x={w - padR + 4} y={Y(v) - 2} fontSize="9.5" fill="var(--t-cyan)" fontFamily="monospace">{l}</text></g>)}
+        {view.map((b, i) => { const up = b[4] >= b[1], col = up ? 'var(--t-up)' : 'var(--t-dn)'; return <g key={b[0]}><line x1={X(i)} x2={X(i)} y1={Y(b[2])} y2={Y(b[3])} stroke={col} /><rect x={X(i) - Math.max(0.5, cw * 0.32)} width={Math.max(1, cw * 0.64)} y={Y(Math.max(b[1], b[4]))} height={Math.max(1, Math.abs(Y(b[1]) - Y(b[4])))} fill={col} /><rect x={X(i) - Math.max(0.5, cw * 0.32)} width={Math.max(1, cw * 0.64)} y={H + VH - (b[5] / vmax) * (VH - 6)} height={(b[5] / vmax) * (VH - 6)} fill={col} opacity="0.35" /></g>; })}
+        {show.ma && <><polyline points={line(ma.s20)} fill="none" stroke="var(--t-amber)" strokeWidth="1.1" /><polyline points={line(ma.s50)} fill="none" stroke="var(--t-cyan)" strokeWidth="1.2" /><polyline points={line(ma.s200)} fill="none" stroke="var(--t-violet)" strokeWidth="1.4" /></>}
+        {vw && <polyline points={line(vw)} fill="none" stroke="var(--text)" strokeWidth="1" strokeDasharray="5 3" opacity="0.7" />}
+        {show.swings && sw.map((s) => <text key={s.d + s.type} x={X(s.i - from)} y={s.type === 'H' ? Y(s.price) - 5 : Y(s.price) + 12} fontSize="9.5" textAnchor="middle" fill={/HH|HL/.test(s.label) ? 'var(--t-up)' : /LH|LL/.test(s.label) ? 'var(--t-dn)' : 'var(--muted)'} fontFamily="monospace">{s.label}</text>)}
       </svg>
-      <div className="t-row" style={{ fontSize: 11, gap: 12, marginTop: 4 }}>{show.ma && <><span className="t-amb">— SMA 20</span><span className="t-cy">— SMA 50</span><span style={{ color: '#b39ddb' }}>— SMA 200</span></>}{vw && <span>- - VWAP from last swing low</span>}{show.levels && <span className="t-cy">- - previous day/week high-low, POC</span>}</div>
+      <div className="t-row" style={{ fontSize: 11, gap: 12, marginTop: 4 }}>{show.ma && <><span className="t-amb">— SMA 20</span><span className="t-cy">— SMA 50</span><span style={{ color: 'var(--t-violet)' }}>— SMA 200</span></>}{vw && <span>- - VWAP from last swing low</span>}{show.levels && <span className="t-cy">- - previous day/week high-low, POC</span>}</div>
     </div>
   );
 }
@@ -120,7 +120,7 @@ export default function Equity({ arg, go }) {
           <Panel className="c4" title="Volume profile · 6 months" info="vp">
             {T.vp && <>
               <div className="t-kv"><span>Point of control</span><b className="t-amb">{fmt(T.vp.poc)}</b><span>Value area high</span><b>{fmt(T.vp.vah)}</b><span>Value area low</span><b>{fmt(T.vp.val)}</b><span>Price vs value</span><b>{T.price > T.vp.vah ? 'Above value' : T.price < T.vp.val ? 'Below value' : 'Inside value'}</b></div>
-              <div style={{ marginTop: 8 }}>{[...T.vp.bins].reverse().filter((_, i) => i % 2 === 0).map((b) => { const mx = Math.max(...T.vp.bins.map((y) => y.v)); return <div key={b.price} className="t-row" style={{ gap: 6, flexWrap: 'nowrap', fontSize: 10, height: 9 }}><span className="mono t-dim" style={{ width: 54, textAlign: 'right' }}>{fmt(b.price)}</span><i style={{ height: 7, width: `${(b.v / mx) * 70}%`, background: Math.abs(b.price - T.vp.poc) < (T.vp.vah - T.vp.val) / 20 ? '#ffb000' : b.inValue ? '#4fc3f7' : '#2a3340', display: 'block' }} /></div>; })}</div>
+              <div style={{ marginTop: 8 }}>{[...T.vp.bins].reverse().filter((_, i) => i % 2 === 0).map((b) => { const mx = Math.max(...T.vp.bins.map((y) => y.v)); return <div key={b.price} className="t-row" style={{ gap: 6, flexWrap: 'nowrap', fontSize: 10, height: 9 }}><span className="mono t-dim" style={{ width: 54, textAlign: 'right' }}>{fmt(b.price)}</span><i style={{ height: 7, width: `${(b.v / mx) * 70}%`, background: Math.abs(b.price - T.vp.poc) < (T.vp.vah - T.vp.val) / 20 ? 'var(--t-amber)' : b.inValue ? 'var(--t-cyan)' : 'var(--line2)', display: 'block' }} /></div>; })}</div>
             </>}
           </Panel>
 
@@ -185,9 +185,9 @@ function Fundamentals({ F, E, cur, className }) {
         <div className="c8">
           <div className="t-pt">Revenue and margins by quarter</div>
           <div style={{ height: 180 }}><ResponsiveContainer><ComposedChart data={F.trend} margin={{ left: 0, right: 0, top: 6, bottom: 0 }}>
-            <CartesianGrid stroke="#121820" /><XAxis dataKey="end" tick={{ fontSize: 10, fill: '#7d8896' }} tickFormatter={(d) => d.slice(2, 7)} /><YAxis yAxisId="r" tick={{ fontSize: 10, fill: '#7d8896' }} width={44} tickFormatter={(v) => fmtBig(v)} /><YAxis yAxisId="m" orientation="right" tick={{ fontSize: 10, fill: '#7d8896' }} width={34} tickFormatter={(v) => `${v.toFixed(0)}%`} />
+            <CartesianGrid stroke="var(--t-grid)" /><XAxis dataKey="end" tick={{ fontSize: 10, fill: 'var(--muted)' }} tickFormatter={(d) => d.slice(2, 7)} /><YAxis yAxisId="r" tick={{ fontSize: 10, fill: 'var(--muted)' }} width={44} tickFormatter={(v) => fmtBig(v)} /><YAxis yAxisId="m" orientation="right" tick={{ fontSize: 10, fill: 'var(--muted)' }} width={34} tickFormatter={(v) => `${v.toFixed(0)}%`} />
             <Tooltip {...TT} formatter={(v, n) => (n === 'Revenue' ? fmtBig(v, cur) : `${v?.toFixed(1)}%`)} />
-            <RBar yAxisId="r" dataKey="revenue" name="Revenue" fill="#4fc3f733" stroke="#4fc3f7" /><Line yAxisId="m" dataKey="gross" name="Gross margin" stroke="#22d36b" dot={false} /><Line yAxisId="m" dataKey="op" name="Operating margin" stroke="#ffb000" dot={false} /><Line yAxisId="m" dataKey="net" name="Net margin" stroke="#b39ddb" dot={false} />
+            <RBar yAxisId="r" dataKey="revenue" name="Revenue" fill="var(--t-cyan-soft)" stroke="var(--t-cyan)" /><Line yAxisId="m" dataKey="gross" name="Gross margin" stroke="var(--t-up)" dot={false} /><Line yAxisId="m" dataKey="op" name="Operating margin" stroke="var(--t-amber)" dot={false} /><Line yAxisId="m" dataKey="net" name="Net margin" stroke="var(--t-violet)" dot={false} />
           </ComposedChart></ResponsiveContainer></div>
         </div>
         <div className="c4">
