@@ -722,3 +722,7 @@ a.hl-title:hover{color:var(--blue)}
 .tbl tr.click:hover td{background:var(--hover)}
 .tbl tr.sel td{background:var(--blue-soft)}
 @media (max-width:900px){.macro-read{grid-template-columns:1fr}}
+
+/* Journal -> Terminal switch */
+.top-term{background:#000!important;color:#ffb000!important;border-color:#ffb00055!important;font-family:var(--mono);letter-spacing:.04em}
+.top-term:hover{border-color:#ffb000!important}

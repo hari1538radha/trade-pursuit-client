@@ -1,5 +1,5 @@
 import { MemoryRouter, BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, lazy, Suspense } from 'react';
 import { motion } from 'framer-motion';
 import { useApp } from './store/AppContext.jsx';
 import { Logo } from './components/ui.jsx';
@@ -14,7 +14,8 @@ import Options from './pages/Options.jsx';
 import Stocks from './pages/Stocks.jsx';
 import Goldbach from './pages/Goldbach.jsx';
 import Levels from './pages/Levels.jsx';
-import Macro from './pages/Macro.jsx';
+// The Terminal (with the Macro desk inside it) loads only when an admin opens it
+const Terminal = lazy(() => import('./terminal/Terminal.jsx'));
 import Notes from './pages/Notes.jsx';
 import Quiz from './pages/Quiz.jsx';
 import Calm from './pages/Calm.jsx';
@@ -45,6 +46,7 @@ export default function App() {
   return (
     <Router>
       <Routes>
+        <Route path="terminal/*" element={admin(<Suspense fallback={<div style={{ position: 'fixed', inset: 0, background: '#000', color: '#ffb000', display: 'grid', placeItems: 'center', fontFamily: 'monospace' }}>LOADING TERMINAL…</div>}><Terminal /></Suspense>)} />
         <Route element={<Layout />}>
           <Route index element={<Dashboard />} />
           <Route path="journal" element={<Journal />} />
@@ -55,7 +57,7 @@ export default function App() {
           <Route path="stocks" element={admin(<Stocks />)} />
           <Route path="goldbach" element={admin(<Goldbach />)} />
           <Route path="levels" element={admin(<Levels />)} />
-          <Route path="macro" element={admin(<Macro />)} />
+          <Route path="macro" element={<Navigate to="/terminal/desk" replace />} />
           <Route path="notes" element={admin(<Notes />)} />
           <Route path="quiz" element={admin(<Quiz />)} />
           <Route path="calm" element={admin(<Calm />)} />

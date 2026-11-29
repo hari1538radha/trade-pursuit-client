@@ -21,6 +21,46 @@ async function req(method, path, body) {
   return data;
 }
 
+/**
+ * Read a server-sent event stream with fetch (so the auth header goes along), reconnecting
+ * with back-off. Returns a function that closes it.
+ */
+function openStream(path, onEvent, onState = () => {}) {
+  let ctl = null, closed = false, delay = 2000, timer = null;
+  const run = async () => {
+    if (closed) return;
+    ctl = new AbortController();
+    onState('connecting');
+    try {
+      const res = await fetch(BASE + path, { headers: { Accept: 'text/event-stream', ...(getToken() && { Authorization: `Bearer ${getToken()}` }) }, signal: ctl.signal });
+      if (!res.ok || !res.body) throw Object.assign(new Error(`stream ${res.status}`), { status: res.status });
+      onState('live'); delay = 2000;
+      const reader = res.body.getReader(), dec = new TextDecoder();
+      let buf = '';
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let k;
+        while ((k = buf.indexOf('\n\n')) >= 0) {
+          const chunk = buf.slice(0, k); buf = buf.slice(k + 2);
+          let ev = 'message', data = '';
+          for (const line of chunk.split('\n')) { if (line.startsWith('event:')) ev = line.slice(6).trim(); else if (line.startsWith('data:')) data += line.slice(5).trim(); }
+          if (data) { try { onEvent(ev, JSON.parse(data)); } catch { /* bad frame */ } }
+        }
+      }
+    } catch (e) {
+      if (closed) return;
+      if (e.status === 401 || e.status === 403) { onState('denied'); return; }
+    }
+    if (closed) return;
+    onState('reconnecting');
+    timer = setTimeout(run, delay); delay = Math.min(30000, delay * 2);
+  };
+  run();
+  return () => { closed = true; clearTimeout(timer); ctl?.abort(); onState('closed'); };
+}
+
 /** Ping the API on load so a sleeping free Render instance starts waking right away. */
 export const warmUp = () => fetch(BASE + '/health').catch(() => {});
 
@@ -92,6 +132,16 @@ export const httpApi = {
     goldbach: (symbol, interval) => req('GET', `/markets/goldbach${qs({ symbol, interval })}`),
     bars: (symbol) => req('GET', `/markets/bars${qs({ symbol })}`),
     macro: () => req('GET', '/markets/macro'),
+  },
+  terminal: {
+    snapshot: () => req('GET', '/terminal/snapshot'),
+    history: (symbols, years) => req('GET', `/terminal/history${qs({ symbols: symbols.join(','), years })}`),
+    macro: () => req('GET', '/terminal/macro'),
+    cot: () => req('GET', '/terminal/cot'),
+    breadth: (basket) => req('GET', `/terminal/breadth${qs({ basket })}`),
+    equity: (symbol) => req('GET', `/terminal/equity${qs({ symbol })}`),
+    calendar: () => req('GET', '/terminal/calendar'),
+    stream: (onEvent, onState) => openStream('/terminal/stream', onEvent, onState),
   },
   // Admin's own tracking: money, prop-firm payouts, lifestyle
   personal: {

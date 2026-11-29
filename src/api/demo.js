@@ -2,6 +2,7 @@
 // Same shape as the HTTP API, persisted in localStorage.
 import firmsCatalog from '@shared/firms.json';
 import { sampleMacro } from '../lib/macroSample.js';
+import { sampleSnapshot, sampleStream, sampleHistory, sampleTerminalMacro, sampleCot, sampleBreadth, sampleEquity, sampleCalendar } from '../terminal/sample.js';
 import { setToken, getToken } from './http.js';
 import { fetchNewsDirect } from './news.js';
 import { ymd, addDays, parseYmd } from '../lib/dates.js';
@@ -408,6 +409,17 @@ export const demoApi = {
       const last = bars.at(-1)[4];
       return wait({ symbol, name, bars, futures: last, spot: last - basis, basis, source: 'Sample data', updatedAt: new Date(asOf).toISOString(), asOf, demo: true });
     },
+  },
+  // Terminal (preview): sample data and a simulated live stream
+  terminal: {
+    async snapshot() { return wait(sampleSnapshot()); },
+    async history(symbols, years) { return wait(sampleHistory(symbols, years)); },
+    async macro() { return wait(sampleTerminalMacro()); },
+    async cot() { return wait(sampleCot()); },
+    async breadth(basket) { return wait(sampleBreadth(basket)); },
+    async equity(symbol) { if (!/^[A-Za-z0-9^.\-=&_]{1,25}$/.test(String(symbol || ''))) throw fail(400, 'Enter a valid symbol, e.g. AAPL, RELIANCE.NS, ^NSEI'); return wait(sampleEquity(symbol)); },
+    async calendar() { return wait(sampleCalendar()); },
+    stream(onEvent, onState) { return sampleStream(onEvent, onState); },
   },
   notes: {
     async list() { const uid = me().id; return wait({ notes: db.notes.filter((n) => n.user === uid).sort((a, b) => (b.pinned - a.pinned) || b.updatedAt.localeCompare(a.updatedAt)) }); },

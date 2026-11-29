@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { LayoutGrid, BookOpen, Target, BarChart3, Building2, NotebookPen, GraduationCap, Leaf, FileDown, Activity, LineChart, Newspaper, Gem, Sigma, Globe2, Users, HandCoins, Wallet, HeartPulse, Sun, Moon, ChevronsLeft, ChevronsRight, ChevronDown, Settings, Plus, Pencil, ArrowUpRight, ArrowDownRight, ShieldAlert, LogOut, SlidersHorizontal, LayoutDashboard, Check, RotateCcw } from 'lucide-react';
+import { LayoutGrid, BookOpen, Target, BarChart3, Building2, NotebookPen, GraduationCap, Leaf, FileDown, Activity, LineChart, Newspaper, Gem, Sigma, Monitor, Users, HandCoins, Wallet, HeartPulse, Sun, Moon, ChevronsLeft, ChevronsRight, ChevronDown, Settings, Plus, Pencil, ArrowUpRight, ArrowDownRight, ShieldAlert, LogOut, SlidersHorizontal, LayoutDashboard, Check, RotateCcw } from 'lucide-react';
 import { useApp } from '../store/AppContext.jsx';
 import { Logo, Seg, Toggle, Money, Dialog, Field, Toast, SymbolIcon, ease } from './ui.jsx';
 import { cls, initials, money, usd, kfmt } from '../lib/format.js';
@@ -26,7 +26,6 @@ const NAV = [
   { to: '/stocks', label: 'Stocks', icon: LineChart, admin: true },
   { to: '/goldbach', label: 'Goldbach', icon: Gem, admin: true },
   { to: '/levels', label: 'Daily levels', icon: Sigma, admin: true },
-  { to: '/macro', label: 'Macro', icon: Globe2, admin: true },
   { to: '/notes', label: 'Notes', icon: NotebookPen, admin: true },
   { to: '/quiz', label: 'Quiz', icon: GraduationCap, admin: true },
   { to: '/payouts', label: 'Payouts', icon: HandCoins, admin: true },
@@ -54,12 +53,13 @@ const useMedia = (q) => {
   useEffect(() => { const mq = window.matchMedia(q); const f = () => setM(mq.matches); mq.addEventListener('change', f); return () => mq.removeEventListener('change', f); }, [q]);
   return m;
 };
-const ADMIN_PATHS = /^\/(options|stocks|goldbach|levels|macro|notes|quiz|calm|payouts|money|lifestyle|traders)(\/|$)/;
+const ADMIN_PATHS = /^\/(options|stocks|goldbach|levels|notes|quiz|calm|payouts|money|lifestyle|traders)(\/|$)/;
 export const boardIdFor = (path) => (path.split('/')[1] || 'dashboard');
 
 export default function Layout() {
   const { user, mode, setMode, openModal, api, settings, isAdmin, notify } = useApp();
   const loc = useLocation();
+  const navigate = useNavigate();
   const big = useMedia('(min-width:1025px)');
   // Admin-only pages keep the desktop layout on phones and tablets (scroll sideways)
   const forceDesktop = !big && ADMIN_PATHS.test(loc.pathname);
@@ -71,7 +71,7 @@ export default function Layout() {
   const [railOpen, setRail] = useState(true);
   const mainRef = useRef(null);
   // Data-heavy pages use the whole screen: no desk on the left, no rail on the right
-  const wide = /^\/(options|stocks|goldbach|levels|macro|traders|payouts|money|lifestyle)(\/|$)/.test(loc.pathname);
+  const wide = /^\/(options|stocks|goldbach|levels|traders|payouts|money|lifestyle)(\/|$)/.test(loc.pathname);
   useEffect(() => { mainRef.current?.scrollTo(0, 0); window.scrollTo(0, 0); }, [loc.pathname]);
 
   // Global shortcuts: Q = quick log, N = log trade
@@ -105,6 +105,7 @@ export default function Layout() {
             </NavLink>
           ))}
         </nav>
+        {isAdmin && <button className="btn sm top-term" onClick={() => navigate('/terminal')} title="Switch to the Terminal: live markets, macro, research"><Monitor size={15} /> Terminal</button>}
         {isAdmin && <NavLink to="/calm" className={({ isActive }) => cls('btn sm top-calm', isActive && 'primary')} title="Mind Calm"><Leaf size={15} /> Calm</NavLink>}
         <button className="btn sm top-quick" onClick={() => openModal('quick')} title="Quick log (Q)"><Plus size={15} /> Quick log</button>
         <button className={cls('icon-btn top-layout', editing && 'on')} onClick={() => setEditing((v) => !v)} title="Customize layout: drag and resize the blocks on this page" aria-pressed={editing}><LayoutDashboard size={17} /></button>
@@ -172,7 +173,7 @@ function TabBar() {
   const main = [NAV[0], NAV.find((n) => n.to === '/journal')];
   const after = [NAV.find((n) => n.to === '/analytics')];
   const rest = NAV.filter((n) => (isAdmin || !n.admin) && !['/', '/journal', '/analytics'].includes(n.to));
-  if (isAdmin) rest.push({ to: '/calm', label: 'Calm', icon: Leaf });
+  if (isAdmin) rest.push({ to: '/terminal', label: 'Terminal', icon: Monitor }, { to: '/calm', label: 'Calm', icon: Leaf });
   const inMore = rest.some((n) => loc.pathname === n.to || loc.pathname.startsWith(`${n.to}/`));
   const Tab = ({ to, label, icon: I, end }) => (
     <NavLink to={to} end={end} title={label} className={({ isActive }) => cls('tab', isActive && 'active')}><I size={21} /><span>{label === 'Dashboard' ? 'Home' : label}</span></NavLink>
