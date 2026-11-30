@@ -297,41 +297,30 @@ export function sampleUniverse() {
 }
 
 // ── currency strength (same method as the server) and symbol search, for the preview ──
-const FXP = [['EUR', 'EURUSD=X', true], ['GBP', 'GBPUSD=X', true], ['AUD', 'AUDUSD=X', true], ['NZD', 'NZDUSD=X', true], ['JPY', 'USDJPY=X', false], ['CHF', 'USDCHF=X', false], ['CAD', 'USDCAD=X', false]];
 const nyOff = (t) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(t)).map((x) => [x.type, x.value])); return Date.UTC(+p.year, p.month - 1, +p.day, +p.hour, +p.minute) - Math.floor(t / 60e3) * 60e3; };
 const fxDayOf = (t) => { const off = nyOff(t); return Math.floor((t + off - 17 * 3600e3) / 864e5) * 864e5 + 17 * 3600e3 - off; };
-// same method as the server: each FX day (from 17:00 New York) starts at 0; running total of each bar's average move vs the other seven, in points
-export function sampleFxStrength(win = '1d', now = Date.now()) {
-  const tf = win === '1d' || win === '5d' ? '15m' : '1h';
-  const pairs = Object.fromEntries(FXP.map(([, s2]) => [s2, sampleBars(s2, tf, now).bars]));
-  const lastT = Math.max(...Object.values(pairs).map((b) => b.at(-1)[0]));
-  const dayStarts = [...new Set(Object.values(pairs).flatMap((b) => b.map((x) => fxDayOf(x[0]))))].sort((p, q) => p - q);
-  const from = dayStarts[Math.max(0, dayStarts.length - ({ '1d': 1, '5d': 5, '1mo': 22, '3mo': 65 }[win] || 1))];
-  const inWin = [...new Set(Object.values(pairs).flatMap((x) => x.filter((y) => y[0] >= from).map((y) => y[0])))].sort((p, q) => p - q);
-  const bar = inWin[1] - inWin[0];
-  const units = { USD: inWin.map(() => 1) }, before = { USD: 1 };
-  for (const [c, s2, inv] of FXP) {
-    const bars = pairs[s2]; let k = 0, last = null;
-    while (k < bars.length && bars[k][0] < inWin[0]) { last = bars[k][4]; k++; }
-    before[c] = last == null ? null : inv ? 1 / last : last;
-    units[c] = inWin.map((t) => { while (k < bars.length && bars[k][0] <= t) { last = bars[k][4]; k++; } return last == null ? null : inv ? 1 / last : last; });
-    if (before[c] == null) before[c] = units[c].find((v) => v != null);
+/** Same shape as currency-strength.com's chart1d.json: today's values every 5 minutes from the 17:00 New York close */
+export function sampleStrengthFeed(now = Date.now()) {
+  let d = fxDayOf(now);
+  const wd = new Date(d + 864e5).getUTCDay(); // weekend: show Friday's day
+  if (wd === 6 || wd === 0) d = fxDayOf(d - (wd === 6 ? 1 : 2) * 864e5);
+  const end = Math.min(now, d + 864e5), step = 5 * 60e3, R = rng(hash('csm') + Math.floor(d / 864e5));
+  const C = ['USD', 'EUR', 'JPY', 'GBP', 'AUD', 'CHF', 'CAD', 'NZD'], drift = C.map(() => R.n() * 0.12), lvl = C.map(() => 0), rows = C.map(() => []);
+  for (let t = d; t <= end; t += step) {
+    if (t > d) C.forEach((_, k) => { lvl[k] += drift[k] + R.n() * 1.2; });
+    const mean = lvl.reduce((a2, v) => a2 + v, 0) / C.length; // relative strength: the eight always sum to 0
+    C.forEach((_, k) => rows[k].push([t, t === d ? 0 : +(lvl[k] - mean).toFixed(2)]));
   }
-  const cs = Object.keys(units), at = (c, i) => (i < 0 ? before[c] : units[c][i]);
-  const t = [], series = Object.fromEntries(cs.map((c) => [c, []])), breaks = [], days = [], cum = {};
-  let day = null;
-  inWin.forEach((ti, i) => {
-    const d = fxDayOf(ti);
-    if (d !== day) { day = d; breaks.push(t.length); days.push(d); t.push(Math.max(d, i ? inWin[i - 1] + bar : inWin[0])); for (const c of cs) { cum[c] = 0; series[c].push(0); } }
-    for (const c of cs) {
-      const st = cs.filter((x) => x !== c && [at(x, i), at(x, i - 1), at(c, i), at(c, i - 1)].every((v) => v != null)).map((x) => Math.log((at(x, i) / at(c, i)) / (at(x, i - 1) / at(c, i - 1))) * 1e4);
-      cum[c] += st.length ? st.reduce((p, v) => p + v, 0) / st.length : 0;
-      series[c].push(+cum[c].toFixed(3));
-    }
-    t.push(Math.min(ti + bar, Math.max(ti, now)));
-  });
-  const n = t.length - 1, h = Math.max(breaks.at(-1), t.findIndex((x) => x >= t[n] - 3600e3));
-  return { window: win, interval: tf, from, t, series, breaks, days, unit: 'pts', last: Object.fromEntries(cs.map((c) => [c, series[c][n]])), mom1h: Object.fromEntries(cs.map((c) => [c, +(series[c][n] - series[c][h]).toFixed(3)])), missing: [], demo: true };
+  return C.map((key, k) => ({ key, values: rows[k] }));
+}
+/** The preview's copy of the server's parseStrengthFeed: values pass through unchanged */
+export function sampleFxStrength(now = Date.now()) {
+  const rows = sampleStrengthFeed(now), by = Object.fromEntries(rows.map((r) => [r.key, new Map(r.values)]));
+  const have = rows.map((r) => r.key), t = [...new Set(rows.flatMap((r) => r.values.map((v) => v[0])))].sort((a2, b2) => a2 - b2);
+  const series = Object.fromEntries(have.map((c) => { let v = null; return [c, t.map((x) => (v = by[c].has(x) ? by[c].get(x) + 0 : v))]; }));
+  const n = t.length - 1, h = Math.max(0, t.findIndex((x) => x >= t[n] - 3600e3)), at = (c, i) => series[c][i] ?? 0;
+  return { window: '1d', interval: '5m', t, series, breaks: [0], days: [t[0]], unit: '', source: 'currency-strength.com (sample)',
+    last: Object.fromEntries(have.map((c) => [c, at(c, n)])), mom1h: Object.fromEntries(have.map((c) => [c, +(at(c, n) - at(c, h)).toFixed(2)])) };
 }
 export function sampleSearch(q) {
   const t = String(q || '').trim().toLowerCase(); if (!t) return { results: [] };

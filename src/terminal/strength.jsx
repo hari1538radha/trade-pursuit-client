@@ -6,7 +6,6 @@ import { Panel, Loading, Err, Fresh, cx } from './ui.jsx';
 // Same colours as the usual currency-strength meters
 export const CCY_COL = { USD: '#f59e0b', EUR: '#ef4444', JPY: '#38bdf8', GBP: '#22c55e', AUD: '#2563eb', CHF: '#a16207', CAD: '#a855f7', NZD: '#ec4899' };
 const ORDER = ['USD', 'EUR', 'JPY', 'GBP', 'AUD', 'CHF', 'CAD', 'NZD'];
-const WINS = [['1d', 'TODAY', 'Today, 15-minute bars'], ['5d', '5 DAYS', 'Last 5 trading days, 15-minute bars'], ['1mo', '1 MONTH', 'Last 22 trading days, hourly bars'], ['3mo', '3 MONTHS', 'Last 65 trading days, hourly bars']];
 
 // Trading sessions in each centre's own time (shaded behind the lines)
 const SESSIONS = [
@@ -30,9 +29,9 @@ function sessionBands(t0, t1) {
   return out;
 }
 const niceStep = (span) => { const raw = span / 6, p = 10 ** Math.floor(Math.log10(raw || 1)), m = raw / p; return (m < 1.5 ? 1 : m < 3 ? 2 : m < 7 ? 5 : 10) * p; };
-const sign = (v, dp = 1) => (v == null ? '—' : `${v > 0 ? '+' : ''}${v.toFixed(dp)}`);
+const sign = (v, dp = 2) => (v == null ? '—' : `${v > 0 ? '+' : ''}${v.toFixed(dp)}`);
 
-/** The chart: cumulative strength lines, session bands, labels at the line ends, crosshair readout */
+/** The chart: the feed's strength lines, session bands, labels at the line ends, crosshair readout */
 function Lines({ data, off, hl, setHl, height }) {
   const wrap = useRef(null);
   const [w, setW] = useState(900);
@@ -65,7 +64,7 @@ function Lines({ data, off, hl, setHl, height }) {
   const fmtD = (x) => new Date(x).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
   const bands = useMemo(() => (!multi ? sessionBands(t0, t1) : []), [t0, t1, multi]); // eslint-disable-line
   // end labels: sorted by value, pushed apart so they never overlap
-  const ends = ccys.map((c) => ({ c, v: series[c][n - 1] })).sort((a2, b2) => b2.v - a2.v);
+  const ends = ccys.filter((c) => series[c][n - 1] != null).map((c) => ({ c, v: series[c][n - 1] })).sort((a2, b2) => b2.v - a2.v);
   let lastY = -1e9; const placed = ends.map((e) => { let y = Y(e.v); if (y - lastY < 15) y = lastY + 15; lastY = y; return { ...e, y }; });
   const over = placed.length ? placed.at(-1).y - (H - padB + 4) : 0;
   if (over > 0) placed.forEach((p) => { p.y -= over; });
@@ -79,10 +78,10 @@ function Lines({ data, off, hl, setHl, height }) {
     setHover({ i, x, y: e.clientY - r.top });
   };
   const hi0 = hover?.i;
-  const rows = hi0 != null ? ccys.map((c) => [c, series[c][hi0]]).sort((a, b) => b[1] - a[1]) : [];
+  const rows = hi0 != null ? ccys.map((c) => [c, series[c][hi0]]).sort((a, b) => (b[1] ?? -1e9) - (a[1] ?? -1e9)) : [];
   return (
     <div ref={wrap} className="t-csm" style={{ height: H }}>
-      <svg width={w} height={H} onMouseMove={move} onMouseLeave={() => setHover(null)} role="img" aria-label="Cumulative currency strength">
+      <svg width={w} height={H} onMouseMove={move} onMouseLeave={() => setHover(null)} role="img" aria-label="Currency strength today">
         <defs>{ccys.map((c) => <filter key={c} id={`glow-${c}`} x="-5%" y="-20%" width="110%" height="140%"><feGaussianBlur stdDeviation="2.2" /></filter>)}</defs>
         {bands.map((b) => { const row = b.row, y = 6 + row * 18; return <g key={`${b.name}${b.s}`}>
           <rect x={Xt(b.s)} y={padT} width={Math.max(0, Xt(b.e) - Xt(b.s))} height={H - padT - padB} fill={b.col} opacity={0.05} />
@@ -101,7 +100,7 @@ function Lines({ data, off, hl, setHl, height }) {
         {ccys.map((c) => { const dim = hl && hl !== c; return <g key={c} opacity={dim ? 0.18 : 1} style={{ transition: 'opacity .2s' }}>
           {!dim && hl === c && <path d={path(c)} fill="none" stroke={CCY_COL[c]} strokeWidth="6" opacity="0.35" filter={`url(#glow-${c})`} />}
           <path d={path(c)} pathLength={1} fill="none" stroke={CCY_COL[c]} strokeWidth={hl === c ? 2.8 : 1.9} strokeLinejoin="round" strokeLinecap="round" className="t-csm-line" />
-          <circle cx={X(n - 1)} cy={Y(series[c][n - 1])} r={hl === c ? 4.5 : 3} fill={CCY_COL[c]} className="t-csm-dot" />
+          {series[c][n - 1] != null && <circle cx={X(n - 1)} cy={Y(series[c][n - 1])} r={hl === c ? 4.5 : 3} fill={CCY_COL[c]} className="t-csm-dot" />}
         </g>; })}
         {placed.map((p) => <g key={p.c} onMouseEnter={() => setHl(p.c)} onMouseLeave={() => setHl(null)} style={{ cursor: 'pointer' }} opacity={hl && hl !== p.c ? 0.35 : 1}>
           <line x1={X(n - 1) + 4} x2={w - padR + 6} y1={Y(p.v)} y2={p.y} stroke={CCY_COL[p.c]} strokeWidth="1" opacity="0.5" />
@@ -111,7 +110,7 @@ function Lines({ data, off, hl, setHl, height }) {
         </g>)}
         {hi0 != null && <g pointerEvents="none">
           <line x1={X(hi0)} x2={X(hi0)} y1={padT} y2={H - padB} stroke="var(--text2)" strokeDasharray="3 3" opacity="0.6" />
-          {ccys.map((c) => <circle key={c} cx={X(hi0)} cy={Y(series[c][hi0])} r={3.5} fill="var(--panel)" stroke={CCY_COL[c]} strokeWidth="2" />)}
+          {ccys.filter((c) => series[c][hi0] != null).map((c) => <circle key={c} cx={X(hi0)} cy={Y(series[c][hi0])} r={3.5} fill="var(--panel)" stroke={CCY_COL[c]} strokeWidth="2" />)}
         </g>}
       </svg>
       {hi0 != null && <div className="t-csm-tip" style={{ left: hover.x > w / 2 ? hover.x - 190 : hover.x + 16, top: Math.min(Math.max(8, hover.y - 90), H - 210) }}>
@@ -122,14 +121,13 @@ function Lines({ data, off, hl, setHl, height }) {
   );
 }
 
-/** Currency-strength meter: running total of each currency's moves against the other seven */
+/** Currency-strength chart: today's values from currency-strength.com, drawn exactly as given */
 export function StrengthMeter({ className = 'c12', compact = false }) {
   const { api } = useTerminal();
-  const [win, setWin] = useState('1d');
   const [off, setOff] = useState([]);
   const [hl, setHl] = useState(null);
   const [big, setBig] = useState(false);
-  const D = useDataset(`fxs2:${win}`, () => api.terminal.fxstrength(win), { ttl: win === '1d' || win === '5d' ? 60e3 : 5 * 60e3, deps: [win] });
+  const D = useDataset('fxs3', () => api.terminal.fxstrength(), { ttl: 60e3 });
   useEffect(() => { const k = (e) => e.key === 'Escape' && setBig(false); window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, []);
   const d = D.data;
   const rank = d ? ORDER.filter((c) => d.series?.[c]).map((c) => [c, d.last[c], d.mom1h?.[c]]).sort((a, b) => b[1] - a[1]) : [];
@@ -144,21 +142,21 @@ export function StrengthMeter({ className = 'c12', compact = false }) {
       <div className={cx('t-fxs', compact && 'compact')}>
         <div style={{ minWidth: 0 }}>{d && <Lines data={d} off={off} hl={hl} setHl={setHl} height={height} />}</div>
         {!compact && <div className="t-fxs-side">
-          <div className="t-fxs-head"><span>Now</span><span>Total</span><span>Last hour</span></div>
+          <div className="t-fxs-head"><span>Now</span><span>Today</span><span>Last hour</span></div>
           {rank.map(([c, v, m], i) => <div key={c} className={cx('t-fxs-row', off.includes(c) && 'off', hl === c && 'hl')} onMouseEnter={() => setHl(c)} onMouseLeave={() => setHl(null)} onClick={() => setOff((o) => (o.includes(c) ? o.filter((x) => x !== c) : [...o, c]))} title="Click to hide or show">
             <i style={{ background: CCY_COL[c] }} /><b>{c}</b><span className="t-dim">#{i + 1}</span>
             <em className={v > 0 ? 'up' : v < 0 ? 'dn' : ''}>{sign(v)}</em>
             <em className={m > 0 ? 'up' : m < 0 ? 'dn' : 't-dim'}>{m == null ? '—' : `${m > 0 ? '▲' : m < 0 ? '▼' : '•'} ${Math.abs(m).toFixed(1)}`}</em>
           </div>)}
-          {best && worst && <div className="t-csm-pair"><span>Widest pairing now</span><b><i style={{ background: CCY_COL[best[0]] }} />{best[0]}<span>/</span><i style={{ background: CCY_COL[worst[0]] }} />{worst[0]}</b><em>{(best[1] - worst[1]).toFixed(1)} points apart · long {best[0]}, short {worst[0]}</em></div>}
+          {best && worst && <div className="t-csm-pair"><span>Widest pairing now</span><b><i style={{ background: CCY_COL[best[0]] }} />{best[0]}<span>/</span><i style={{ background: CCY_COL[worst[0]] }} />{worst[0]}</b><em>{(best[1] - worst[1]).toFixed(2)} apart · long {best[0]}, short {worst[0]}</em></div>}
         </div>}
       </div>
-      <div className="t-note">{WINS.find((x) => x[0] === win)[2]}. <b>Every day starts at 0</b> for all eight currencies at the 17:00 New York roll ({d?.days?.length ? new Date(d.days.at(-1)).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '03:30'} your time{d?.days?.length ? '' : ' in winter'}; it moves an hour earlier when New York is on summer time). Through the day, each bar adds the currency’s average move against the other seven, so the line is that day’s <b>running total</b> in points (1 point = 0.01%); on multi-day views each day is its own segment from 0. Shaded bands are the Sydney, Tokyo, London and New York sessions. Built from the seven US-dollar pairs; free data can be delayed.</div>
+      <div className="t-note">Values straight from <a href="https://currency-strength.com/en/" target="_blank" rel="noreferrer">currency-strength.com</a>, drawn exactly as their feed gives them: every 5 minutes since the 17:00 New York close ({d?.days?.length ? new Date(d.days[0]).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '03:30'} your time today; an hour earlier when New York is on summer time). The eight values always add up to 0: up means that currency is being bought against the others. Shaded bands are the Sydney, Tokyo, London and New York sessions.{d?.stale ? ' Their site didn’t answer just now, so this is the last copy we got.' : ''}</div>
     </>
   );
   const panel = (
-    <Panel className={big ? 'c12 t-csm-full' : className} title="Currency strength · cumulative, resets daily" info="strength"
-      right={<span className="t-row"><div className="t-seg">{WINS.map(([k, l]) => <button key={k} className={cx(win === k && 'on')} onClick={() => setWin(k)}>{l}</button>)}</div><Fresh at={D.at} refreshing={D.refreshing} onRefresh={() => D.reload(true)} /><button className="t-btn sm" onClick={() => setBig((v) => !v)} title={big ? 'Exit full screen (Esc)' : 'Full screen'}>{big ? <Minimize2 size={12} /> : <Maximize2 size={12} />}</button></span>}>
+    <Panel className={big ? 'c12 t-csm-full' : className} title={`Currency strength · today${d?.days?.length ? ` from ${new Date(d.days[0]).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : ''}`} info="csm"
+      right={<span className="t-row"><Fresh at={D.at} refreshing={D.refreshing} onRefresh={() => D.reload(true)} /><button className="t-btn sm" onClick={() => setBig((v) => !v)} title={big ? 'Exit full screen (Esc)' : 'Full screen'}>{big ? <Minimize2 size={12} /> : <Maximize2 size={12} />}</button></span>}>
       {D.loading && !d ? <Loading what="currency strength" /> : D.error && !d ? <Err msg={D.error} retry={() => D.reload(true)} /> : d && body}
     </Panel>
   );

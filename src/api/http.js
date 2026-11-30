@@ -147,7 +147,7 @@ export const httpApi = {
     calendar: () => req('GET', '/terminal/calendar'),
     bars: (symbol, interval = '1d', years) => req('GET', `/terminal/bars${qs({ symbol, interval, years })}`),
     universe: () => req('GET', '/terminal/universe'),
-    fxstrength: (window = '1d') => req('GET', `/terminal/fxstrength${qs({ window })}`),
+    fxstrength: () => req('GET', '/terminal/fxstrength'),
     search: (q) => req('GET', `/terminal/search${qs({ q })}`),
     quotes: (symbols) => req('GET', `/terminal/quotes${qs({ symbols: symbols.join(',') })}`),
     stream: (onEvent, onState) => openStream('/terminal/stream', onEvent, onState),
