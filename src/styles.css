@@ -42,8 +42,9 @@
 }
 :root{
   --r:16px; --r-sm:12px; --r-lg:22px;
-  --font:"Inter","SF Pro Text",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
-  --mono:"JetBrains Mono","SF Mono",ui-monospace,Menlo,monospace;
+  --font:"Inter Variable","Inter","SF Pro Text",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  --mono:"JetBrains Mono Variable","JetBrains Mono","SF Mono",ui-monospace,Menlo,monospace;
+  --display:"Space Grotesk Variable","Inter Variable",sans-serif;
 }
 
 /* ---------- base ---------- */
@@ -726,3 +727,23 @@ a.hl-title:hover{color:var(--blue)}
 /* Journal -> Terminal switch */
 .top-term{background:#000!important;color:#ffb000!important;border-color:#ffb00055!important;font-family:var(--mono);letter-spacing:.04em}
 .top-term:hover{border-color:#ffb000!important}
+
+/* Access page (super admin) */
+.access-grid{display:grid;grid-template-columns:minmax(240px,1fr) minmax(320px,2fr);gap:22px}
+.access-tgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+.perm{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;font-size:13.5px;cursor:pointer;transition:background .15s}
+.perm:hover{background:var(--panel2)} .perm.on{background:var(--blue-soft)}
+.perm input{accent-color:var(--blue)}
+.access-card a{cursor:pointer;color:var(--blue)}
+@media (max-width:760px){.access-grid{grid-template-columns:1fr}}
+
+/* Ichimoku card (Daily levels) */
+.ichi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-top:12px}
+.ichi-chk{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-radius:10px;background:var(--panel2);border-left:3px solid var(--line2)}
+.ichi-lines{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin:8px 0}
+.ichi-lines>div{padding:8px 10px;border-radius:8px;background:var(--panel2)}
+
+/* new-version notice */
+.update-notice{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:200;display:flex;align-items:center;gap:10px;padding:10px 12px 10px 16px;border-radius:14px;background:var(--panel);border:1px solid var(--line2);box-shadow:0 18px 50px -12px rgba(0,0,0,.35);font-size:13.5px;animation:unotice .3s cubic-bezier(.2,.7,.2,1)}
+.update-notice .icon-btn{background:none;border:0;color:var(--muted);cursor:pointer;display:grid;place-items:center}
+@keyframes unotice{from{opacity:0;transform:translate(-50%,12px)}}

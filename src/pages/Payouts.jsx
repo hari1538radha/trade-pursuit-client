@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { HandCoins, Plus, Upload, Trash2, Search, Lightbulb, Pencil, Link2 } from 'lucide-react';
+import { HandCoins, Plus, Upload, Trash2, Search, Lightbulb, Pencil, Link2, FileSpreadsheet } from 'lucide-react';
 import { ResponsiveContainer, ComposedChart, Bar, Line, BarChart, XAxis, YAxis, Tooltip, CartesianGrid, ReferenceLine, Legend, Cell } from 'recharts';
 import { useApp } from '../store/AppContext.jsx';
 import { Seg, Reveal, Dialog, Field } from '../components/ui.jsx';
 import { propAnalysis, fmtUsd, ymdOf } from '../lib/personal.js';
-import { SEED_PURCHASES, SEED_PAYOUTS, SEED_SOURCE } from '../lib/payoutSeed.js';
 import { kfmt } from '../lib/format.js';
 import Board from '../components/Board.jsx';
 
@@ -38,7 +37,8 @@ const STATUSES = ['', 'active', 'step 1 passed', 'passed', 'funded', 'breached',
 
 /** Admin only: what the funded-account journey has cost and paid */
 export default function Payouts() {
-  const { api, notify, accounts, openModal } = useApp();
+  const { api, notify, accounts, openModal, isSuper } = useApp();
+  const [csv, setCsv] = useState(false);
   const [withAccounts, setWithAccounts] = useState(() => localStorage.getItem('tp.payoutsSync') !== '0');
   const [buys, setBuys] = useState(null);
   const [pays, setPays] = useState([]);
@@ -57,10 +57,13 @@ export default function Payouts() {
   const firms = ['All', ...new Set([...allBuys, ...allPays].map((x) => x.firm))];
   const openRow = (kind, x) => (x.synced ? openModal('account', { id: x.accountId }) : setEdit({ kind, item: x }));
 
+  // The owner's Oct 2026 review lives on the server and only the super admin can import it
   const importSeed = async () => {
-    const r = await api.personal.importProps({ purchases: SEED_PURCHASES.map((p) => ({ ...p, inr: p.inr ?? null, src: SEED_SOURCE })), payouts: SEED_PAYOUTS.map((p) => ({ ...p, src: SEED_SOURCE })) });
-    notify(`Imported ${r.purchases} purchases and ${r.payouts} payouts${r.skipped ? ` (${r.skipped} already there)` : ''}`);
-    load();
+    try {
+      const r = await api.personal.importReview();
+      notify(`Imported ${r.purchases} purchases and ${r.payouts} payouts${r.skipped ? ` (${r.skipped} already there)` : ''}`);
+      load();
+    } catch (e) { notify(e.message); }
   };
   const save = async (kind, item) => {
     try {
@@ -79,14 +82,15 @@ export default function Payouts() {
       <div data-fixed className="page-head row between wrap" style={{ gap: 12 }}>
         <div>
           <h1 style={{ margin: 0, fontSize: 26, fontWeight: 600 }} className="row"><HandCoins size={22} /> Payouts vs purchases</h1>
-          <div className="muted" style={{ fontSize: 14, marginTop: 4 }}>Everything spent on prop-firm accounts against what they've paid out. Only you (admin) can see this.</div>
+          <div className="muted" style={{ fontSize: 14, marginTop: 4 }}>Everything spent on prop-firm accounts against what they've paid out. Only you can see this: every admin's purchases and payouts are kept separately.</div>
           <label className="row small" style={{ gap: 6, marginTop: 8, cursor: 'pointer' }}>
             <input type="checkbox" checked={withAccounts} onChange={(e) => { setWithAccounts(e.target.checked); localStorage.setItem('tp.payoutsSync', e.target.checked ? '1' : '0'); }} />
             <Link2 size={14} /> Include accounts from the Propfirm page ({synced.sBuys.length} fees, {synced.sPays.length} payouts)
           </label>
         </div>
         <div className="row wrap" style={{ gap: 8 }}>
-          <button className="btn sm" onClick={importSeed} title="Adds the purchases and payouts from your Oct 2026 review; rows already here are skipped"><Upload size={14} /> Import Oct 2026 review</button>
+          {isSuper && <button className="btn sm" onClick={importSeed} title="Adds the purchases and payouts from your Oct 2026 review; rows already here are skipped"><Upload size={14} /> Import Oct 2026 review</button>}
+          <button className="btn sm" onClick={() => setCsv(true)} title="Paste or upload a CSV of your own purchases and payouts"><FileSpreadsheet size={14} /> Import CSV</button>
           <button className="btn sm" onClick={() => setEdit({ kind: 'props/purchases', item: { date: ymdOf(), firm: '', fee: '', status: 'active' } })}><Plus size={14} /> Purchase</button>
           <button className="btn sm primary" onClick={() => setEdit({ kind: 'props/payouts', item: { date: ymdOf(), firm: '', gross: '', fee: 0, net: '' } })}><Plus size={14} /> Payout</button>
         </div>
@@ -95,8 +99,17 @@ export default function Payouts() {
       {empty ? (
         <Reveal className="card" style={{ marginTop: 16, padding: 28, textAlign: 'center' }}>
           <h3 style={{ marginTop: 0 }}>Nothing tracked yet</h3>
-          <p className="muted">Import the 72 purchases and 4 payouts from your October 2026 review, or add them one by one.</p>
-          <button className="btn primary" onClick={importSeed}><Upload size={15} /> Import Oct 2026 review</button>
+          {isSuper ? <>
+            <p className="muted">Import the 72 purchases and 4 payouts from your October 2026 review, or add them one by one.</p>
+            <button className="btn primary" onClick={importSeed}><Upload size={15} /> Import Oct 2026 review</button>
+          </> : <>
+            <p className="muted">Add each prop-firm account you bought and each payout you received, or import them from a spreadsheet. Your records are yours alone.</p>
+            <div className="row" style={{ gap: 8, justifyContent: 'center' }}>
+              <button className="btn" onClick={() => setEdit({ kind: 'props/purchases', item: { date: ymdOf(), firm: '', fee: '', status: 'active' } })}><Plus size={15} /> Add a purchase</button>
+              <button className="btn" onClick={() => setEdit({ kind: 'props/payouts', item: { date: ymdOf(), firm: '', gross: '', fee: 0, net: '' } })}><Plus size={15} /> Add a payout</button>
+              <button className="btn primary" onClick={() => setCsv(true)}><FileSpreadsheet size={15} /> Import CSV</button>
+            </div>
+          </>}
         </Reveal>
       ) : (
         <>
@@ -238,6 +251,7 @@ export default function Payouts() {
           </Reveal>
         </>
       )}
+      {csv && <CsvDialog data-free onClose={() => setCsv(false)} onDone={(r) => { setCsv(false); notify(`Imported ${r.purchases} purchases and ${r.payouts} payouts${r.skipped ? ` (${r.skipped} already there)` : ''}`); load(); }} />}
       <EditDialog data-free edit={edit} onClose={() => setEdit(null)} onSave={save} onDelete={remove} firms={firms.filter((f) => f !== 'All')} />
     </Board>
   );
@@ -290,6 +304,53 @@ function EditDialog({ edit, onClose, onSave, onDelete, firms }) {
         <span className="grow" />
         <button className="btn" onClick={onClose}>Cancel</button>
         <button className="btn primary" disabled={!ok} onClick={() => onSave(edit.kind, f)}>Save</button>
+      </div>
+    </Dialog>
+  );
+}
+
+/** Your own purchases and payouts from a spreadsheet: type,date,firm,amount[,gross,fee,program,status,account,note] */
+export function parsePropsCsv(text) {
+  const rows = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (!rows.length) return { purchases: [], payouts: [], errors: ['The file is empty'] };
+  const split = (l) => { const out = []; let cur = '', q = false; for (const ch of l) { if (ch === '"') q = !q; else if ((ch === ',' || ch === '\t' || ch === ';') && !q) { out.push(cur.trim()); cur = ''; } else cur += ch; } out.push(cur.trim()); return out; };
+  const head = split(rows[0]).map((h) => h.toLowerCase().replace(/[^a-z]/g, ''));
+  const col = (names) => head.findIndex((h) => names.includes(h));
+  const ix = { type: col(['type', 'kind']), date: col(['date']), firm: col(['firm', 'propfirm', 'company']), amount: col(['amount', 'fee', 'net', 'usd', 'value']), gross: col(['gross']), wfee: col(['withdrawalfee', 'payoutfee']), program: col(['program', 'size', 'plan']), status: col(['status']), account: col(['account']), note: col(['note', 'notes', 'comment']) };
+  const errors = [];
+  if (ix.date < 0 || ix.firm < 0 || ix.amount < 0) return { purchases: [], payouts: [], errors: ['The first row must name the columns, at least: type, date, firm, amount'] };
+  const purchases = [], payouts = [];
+  const ymd = (v) => { const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(v) || null; if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`; const d = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(v); return d ? `${d[3]}-${d[2].padStart(2, '0')}-${d[1].padStart(2, '0')}` : null; };
+  const num = (v) => { const t = String(v || '').replace(/[$,₹\s]/g, ''); if (!t) return null; const n = Number(t); return Number.isFinite(n) ? n : null; };
+  rows.slice(1).forEach((l, i) => {
+    const c = split(l), get = (k) => (ix[k] >= 0 ? c[ix[k]] || '' : '');
+    const date = ymd(get('date')), firm = get('firm').slice(0, 60), amt = num(get('amount'));
+    const t = get('type').toLowerCase();
+    if (!date || !firm || amt == null || amt < 0) { errors.push(`Row ${i + 2}: needs a date (YYYY-MM-DD or DD/MM/YYYY), a firm and an amount`); return; }
+    if (/pay|with|receiv/.test(t)) { const gross = num(get('gross')) ?? amt, fee = num(get('wfee')) ?? Math.max(0, gross - amt); payouts.push({ date, firm, gross, fee, net: amt, account: get('account').slice(0, 60) || undefined, note: get('note').slice(0, 300) || undefined, src: 'CSV import' }); }
+    else purchases.push({ date, firm, fee: amt, inr: null, program: get('program').slice(0, 60) || undefined, status: get('status').slice(0, 30) || undefined, note: get('note').slice(0, 300) || undefined, src: 'CSV import' });
+  });
+  return { purchases, payouts, errors };
+}
+
+function CsvDialog({ onClose, onDone }) {
+  const { api, notify } = useApp();
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const p = useMemo(() => (text.trim() ? parsePropsCsv(text) : null), [text]);
+  const file = (e) => { const f = e.target.files?.[0]; if (!f) return; const r = new FileReader(); r.onload = () => setText(String(r.result || '')); r.readAsText(f); };
+  const go = async () => { setBusy(true); try { onDone(await api.personal.importProps({ purchases: p.purchases, payouts: p.payouts })); } catch (e) { notify(e.message); } setBusy(false); };
+  return (
+    <Dialog open onClose={onClose}>
+      <h2 style={{ marginTop: 0, fontSize: 21 }}>Import your purchases and payouts</h2>
+      <p className="muted" style={{ fontSize: 13.5 }}>A CSV with a header row. Required: <b>type</b> (purchase or payout), <b>date</b>, <b>firm</b>, <b>amount</b> (the fee you paid, or the net you received, in US$). Optional: gross, withdrawal fee, program, status, account, note. Rows already here are skipped.</p>
+      <pre className="mono" style={{ background: 'var(--panel2)', padding: 10, borderRadius: 8, fontSize: 12, overflowX: 'auto' }}>{`type,date,firm,amount,program,note\npurchase,2026-10-02,FundingPips,59,10K 2-Step,\npayout,2026-10-22,FundingPips,480,,first payout`}</pre>
+      <input type="file" accept=".csv,.txt,.tsv" onChange={file} style={{ margin: '6px 0 10px' }} />
+      <textarea className="input" rows={7} value={text} onChange={(e) => setText(e.target.value)} placeholder="…or paste the rows here" style={{ width: '100%', fontFamily: 'var(--mono, monospace)', fontSize: 12.5 }} />
+      {p && <div className="small" style={{ marginTop: 8 }}><b>{p.purchases.length}</b> purchases · <b>{p.payouts.length}</b> payouts ready{p.errors.length ? <span className="neg"> · {p.errors.length} rows skipped: {p.errors.slice(0, 3).join('; ')}{p.errors.length > 3 ? '…' : ''}</span> : ''}</div>}
+      <div className="row" style={{ marginTop: 16, gap: 8, justifyContent: 'flex-end' }}>
+        <button className="btn" onClick={onClose}>Cancel</button>
+        <button className="btn primary" disabled={busy || !p || !(p.purchases.length + p.payouts.length)} onClick={go}><Upload size={14} /> Import</button>
       </div>
     </Dialog>
   );

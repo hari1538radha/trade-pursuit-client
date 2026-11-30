@@ -125,7 +125,11 @@ export const httpApi = {
   admin: {
     users: () => req('GET', '/admin/users'),
     user: (id) => req('GET', `/admin/users/${id}`),
-    setRole: (id, role) => req('PATCH', `/admin/users/${id}/role`, { role }),
+    setRole: (id, role) => req('PATCH', `/admin/users/${id}/access`, { role }),
+    setAccess: (id, b) => req('PATCH', `/admin/users/${id}/access`, b),
+    catalog: () => req('GET', '/admin/access/catalog'),
+    reviewCopies: () => req('GET', '/admin/review-copies'),
+    removeReviewCopies: () => req('DELETE', '/admin/review-copies'),
   },
   markets: {
     range: (symbols) => req('GET', `/markets/range${qs({ symbols: symbols.join(',') })}`),
@@ -143,6 +147,9 @@ export const httpApi = {
     calendar: () => req('GET', '/terminal/calendar'),
     bars: (symbol, interval = '1d', years) => req('GET', `/terminal/bars${qs({ symbol, interval, years })}`),
     universe: () => req('GET', '/terminal/universe'),
+    fxstrength: (window = '1d') => req('GET', `/terminal/fxstrength${qs({ window })}`),
+    search: (q) => req('GET', `/terminal/search${qs({ q })}`),
+    quotes: (symbols) => req('GET', `/terminal/quotes${qs({ symbols: symbols.join(',') })}`),
     stream: (onEvent, onState) => openStream('/terminal/stream', onEvent, onState),
   },
   // Admin's own tracking: money, prop-firm payouts, lifestyle
@@ -152,6 +159,7 @@ export const httpApi = {
     update: (kind, id, b) => req('PUT', `/me/${kind}/${id}`, b),
     remove: (kind, id) => req('DELETE', `/me/${kind}/${id}`),
     importProps: (b) => req('POST', '/me/props/import', b),
+    importReview: () => req('POST', '/me/props/import-review'),
     days: (from) => req('GET', `/me/life/days${qs({ from })}`),
     saveDay: (date, b) => req('PUT', `/me/life/days/${date}`, b),
   },

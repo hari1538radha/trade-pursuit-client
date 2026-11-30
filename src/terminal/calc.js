@@ -276,7 +276,7 @@ export function technicals(b, bench) {
   const rs = bench ? (() => { const al = align(b.map((x) => [x[0], x[4]]), bench); if (al.length < 70) return null; const rsl = al.map((x) => x[1] / x[2]); return { now: last(rsl), chg3m: (last(rsl) / rsl[Math.max(0, rsl.length - 64)] - 1) * 100, chg1m: (last(rsl) / rsl[Math.max(0, rsl.length - 22)] - 1) * 100 }; })() : null;
   const ma = { sma20: s20[n - 1], sma50: s50[n - 1], sma100: s100[n - 1], sma200: s200[n - 1], ema9: e9[n - 1], ema20: e20[n - 1], ema50: e50[n - 1], ema200: e200[n - 1] };
   const trendChecks = [price > ma.ema20 && rising(e20), price > ma.ema50 && rising(e50), ma.sma200 != null && price > ma.sma200 && rising(s200, 20)];
-  const levels = refLevels(b);
+  const levels = typeof b[0]?.[0] === 'string' ? refLevels(b) : null; // day/week/month levels need daily bars
   const swingHi = st.lastHigh?.price, swingLo = st.lastLow?.price;
   const fibs = swingHi && swingLo ? fib(Math.min(swingHi, swingLo), Math.max(swingHi, swingLo), st.trend !== 'down') : null;
   return {

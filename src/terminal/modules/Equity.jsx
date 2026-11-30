@@ -1,46 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ResponsiveContainer, ComposedChart, Bar as RBar, Line, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import { useTerminal, useDataset } from '../live.jsx';
 import { Panel, Info, Loading, Err, Chg, Pill, fmt, fmtBig, cx, Age, DBar } from '../ui.jsx';
-import { technicals, riskStats, betaCorr, fundamentalsView, sma, anchoredVwap } from '../calc.js';
+import { technicals, riskStats, betaCorr, fundamentalsView, anchoredVwap, volumeProfile } from '../calc.js';
+import { CandleChart, INTERVALS } from '../charts.jsx';
+import { ichimoku, ichimokuReading } from '../../lib/ichimoku.js';
+import { IchimokuGuide, IchimokuReading } from '../ichimokuPanel.jsx';
 
 export const benchFor = (sym) => (/\.(NS|BO)$|^\^(NSE|BSE|CNX|INDIAVIX)|NIFTY/.test(sym) ? '^NSEI' : /^\^|=F$|=X$|-USD$/.test(sym) ? '^GSPC' : 'SPY');
 const TT = { contentStyle: { background: 'var(--t-tip)', border: '1px solid var(--line2)', borderRadius: 4, fontSize: 12 }, labelStyle: { color: 'var(--t-amber)' } };
-const RANGES = [['6M', 126], ['1Y', 252], ['3Y', 756], ['10Y', 2520]];
-
-/** Candles with moving averages, swing labels, VWAP from the last swing low, and volume */
-function CandleChart({ bars, tech, show, n }) {
-  const wrap = useRef(null);
-  const [w, setW] = useState(900);
-  useEffect(() => { const ro = new ResizeObserver(([e]) => setW(Math.max(320, e.contentRect.width))); if (wrap.current) ro.observe(wrap.current); return () => ro.disconnect(); }, []);
-  const c = bars.map((b) => b[4]);
-  const ma = { s20: sma(c, 20), s50: sma(c, 50), s200: sma(c, 200) };
-  const from = Math.max(0, bars.length - n), view = bars.slice(from);
-  const H = 360, VH = 60, padR = 64, padT = 8;
-  const lo = Math.min(...view.map((b) => b[3])), hi = Math.max(...view.map((b) => b[2]));
-  const Y = (v) => padT + (1 - (v - lo) / (hi - lo || 1)) * (H - padT - 14);
-  const cw = (w - padR) / view.length, X = (i) => i * cw + cw / 2;
-  const vmax = Math.max(...view.map((b) => b[5])) || 1;
-  const line = (arr) => arr.slice(from).map((v, i) => (v == null ? null : `${X(i).toFixed(1)},${Y(v).toFixed(1)}`)).filter(Boolean).join(' ');
-  const sw = (tech.structure.swings || []).filter((s) => s.i >= from);
-  const vw = show.vwap && tech.structure.lastLow ? bars.map((_, i) => (i >= tech.structure.lastLow.i ? anchoredVwap(bars.slice(0, i + 1), tech.structure.lastLow.i) : null)) : null;
-  const ticks = 5, yt = Array.from({ length: ticks }, (_, k) => lo + ((hi - lo) * k) / (ticks - 1));
-  const lv = show.levels ? [['PDH', tech.levels.pdh], ['PDL', tech.levels.pdl], ['PWH', tech.levels.pwh], ['PWL', tech.levels.pwl], ['POC', tech.vp?.poc]].filter(([, v]) => v != null && v >= lo && v <= hi) : [];
-  return (
-    <div ref={wrap} style={{ width: '100%' }}>
-      <svg width={w} height={H + VH} style={{ display: 'block' }}>
-        {yt.map((v) => <g key={v}><line x1={0} x2={w - padR} y1={Y(v)} y2={Y(v)} stroke="var(--t-grid)" /><text x={w - padR + 4} y={Y(v) + 3} fontSize="10" fill="var(--muted)" fontFamily="monospace">{fmt(v)}</text></g>)}
-        {lv.map(([l, v]) => <g key={l}><line x1={0} x2={w - padR} y1={Y(v)} y2={Y(v)} stroke="var(--t-cyan)" strokeDasharray="3 4" opacity="0.6" /><text x={w - padR + 4} y={Y(v) - 2} fontSize="9.5" fill="var(--t-cyan)" fontFamily="monospace">{l}</text></g>)}
-        {view.map((b, i) => { const up = b[4] >= b[1], col = up ? 'var(--t-up)' : 'var(--t-dn)'; return <g key={b[0]}><line x1={X(i)} x2={X(i)} y1={Y(b[2])} y2={Y(b[3])} stroke={col} /><rect x={X(i) - Math.max(0.5, cw * 0.32)} width={Math.max(1, cw * 0.64)} y={Y(Math.max(b[1], b[4]))} height={Math.max(1, Math.abs(Y(b[1]) - Y(b[4])))} fill={col} /><rect x={X(i) - Math.max(0.5, cw * 0.32)} width={Math.max(1, cw * 0.64)} y={H + VH - (b[5] / vmax) * (VH - 6)} height={(b[5] / vmax) * (VH - 6)} fill={col} opacity="0.35" /></g>; })}
-        {show.ma && <><polyline points={line(ma.s20)} fill="none" stroke="var(--t-amber)" strokeWidth="1.1" /><polyline points={line(ma.s50)} fill="none" stroke="var(--t-cyan)" strokeWidth="1.2" /><polyline points={line(ma.s200)} fill="none" stroke="var(--t-violet)" strokeWidth="1.4" /></>}
-        {vw && <polyline points={line(vw)} fill="none" stroke="var(--text)" strokeWidth="1" strokeDasharray="5 3" opacity="0.7" />}
-        {show.swings && sw.map((s) => <text key={s.d + s.type} x={X(s.i - from)} y={s.type === 'H' ? Y(s.price) - 5 : Y(s.price) + 12} fontSize="9.5" textAnchor="middle" fill={/HH|HL/.test(s.label) ? 'var(--t-up)' : /LH|LL/.test(s.label) ? 'var(--t-dn)' : 'var(--muted)'} fontFamily="monospace">{s.label}</text>)}
-      </svg>
-      <div className="t-row" style={{ fontSize: 11, gap: 12, marginTop: 4 }}>{show.ma && <><span className="t-amb">— SMA 20</span><span className="t-cy">— SMA 50</span><span style={{ color: 'var(--t-violet)' }}>— SMA 200</span></>}{vw && <span>- - VWAP from last swing low</span>}{show.levels && <span className="t-cy">- - previous day/week high-low, POC</span>}</div>
-    </div>
-  );
-}
-
+const dl = (d) => (d == null ? '' : typeof d === 'number' ? new Date(d).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : d);
 const pct = (v, dp = 1) => (v == null ? '—' : `${v.toFixed(dp)}%`);
 const x = (v, dp = 1) => (v == null ? '—' : `${v.toFixed(dp)}×`);
 
@@ -52,8 +21,12 @@ export default function Equity({ arg, go }) {
   const E = useDataset(`eq:${sym}`, () => api.terminal.equity(sym), { ttl: 10 * 60e3, deps: [sym] });
   const bench = benchFor(sym);
   const B = useDataset(`hist3:${bench}`, () => api.terminal.history([bench], 3), { ttl: 30 * 60e3, deps: [bench] });
-  const [range, setRange] = useState(252);
-  const [show, setShow] = useState({ ma: true, swings: true, vwap: true, levels: true });
+  const [tf, setTf] = useState('1d');
+  const tfMeta = INTERVALS.find((x) => x.k === tf);
+  const [range, setRange] = useState('1Y');
+  useEffect(() => { if (!tfMeta.ranges.some((r) => r[0] === range)) setRange(tfMeta.ranges[Math.min(2, tfMeta.ranges.length - 1)][0]); }, [tf]); // eslint-disable-line
+  const [show, setShow] = useState({ ma: true, swings: true, vwap: true, levels: true, ichi: false, vp: false });
+  const TB = useDataset(tf === '1d' ? null : `bars:${sym}:${tf}`, () => api.terminal.bars(sym, tf), { ttl: 5 * 60e3, deps: [sym, tf] });
   const bars = E.data?.bars;
   const benchCloses = B.data?.series?.[bench]?.closes;
   const live = quotes.get(sym);
@@ -65,7 +38,19 @@ export default function Equity({ arg, go }) {
     if (d > last[0]) return [...bars, [d, live.p, live.p, live.p, live.p, 0]];
     return [...bars.slice(0, -1), [last[0], last[1], Math.max(last[2], live.p), Math.min(last[3], live.p), live.p, last[5]]];
   }, [bars, live?.p]); // eslint-disable-line
-  const T = useMemo(() => (liveBars ? technicals(liveBars, benchCloses) : null), [liveBars, benchCloses]);
+  const Td = useMemo(() => (liveBars ? technicals(liveBars, benchCloses) : null), [liveBars, benchCloses]); // daily: levels, 52 weeks, risk
+  // the timeframe you picked (1H, 4H, D, W): chart, structure, momentum, volume, Ichimoku
+  const tfBars = useMemo(() => {
+    if (tf === '1d') return liveBars;
+    const b = TB.data?.bars; if (!b?.length) return null;
+    if (!live?.p || tf === '1wk') return b;
+    const l = b.at(-1); return [...b.slice(0, -1), [l[0], l[1], Math.max(l[2], live.p), Math.min(l[3], live.p), live.p, l[5]]];
+  }, [tf, liveBars, TB.data, live?.p]); // eslint-disable-line
+  const Tt = useMemo(() => (tfBars && tfBars.length > 30 ? (tf === '1d' ? Td : technicals(tfBars, null)) : null), [tfBars, tf, Td]);
+  const T = Td && Tt ? { ...Tt, levels: Td.levels, rs: Td.rs, price: Td.price } : Td;
+  const visible = (tfMeta.ranges.find((r) => r[0] === range) || tfMeta.ranges.at(-1))[1];
+  const ICH = useMemo(() => (tfBars && tfBars.length > 80 ? ichimokuReading(tfBars, ichimoku(tfBars)) : null), [tfBars]);
+  const vwapSwing = useMemo(() => (show.vwap && tfBars && Tt?.structure.lastLow ? tfBars.map((_, i) => (i >= Tt.structure.lastLow.i ? anchoredVwap(tfBars.slice(0, i + 1), Tt.structure.lastLow.i) : null)) : null), [show.vwap, tfBars, Tt]);
   const R = useMemo(() => (liveBars ? riskStats(liveBars.slice(-253).map((b) => b[4])) : null), [liveBars]);
   const BC = useMemo(() => (liveBars && benchCloses ? betaCorr(liveBars.map((b) => [b[0], b[4]]), benchCloses) : null), [liveBars, benchCloses]);
   const F = useMemo(() => (E.data?.fundamentals && T ? fundamentalsView(E.data.fundamentals, T.price) : null), [E.data, T?.price]); // eslint-disable-line
@@ -90,24 +75,30 @@ export default function Equity({ arg, go }) {
               {T.structure.event && <Pill tone={T.structure.event.dir === 'up' ? 'up' : 'dn'}>{T.structure.event.kind} {T.structure.event.dir}</Pill>}
               <span className="t-mut mono" style={{ fontSize: 11.5 }}>52w {fmt(T.levels.lo52)} – {fmt(T.levels.hi52)} · ATR {fmt(T.atr)} ({T.atrPct.toFixed(2)}%)</span>
               <span style={{ marginLeft: 'auto' }} className="t-row">
-                <div className="t-seg">{RANGES.map(([l, n]) => <button key={l} className={cx(range === n && 'on')} onClick={() => setRange(n)}>{l}</button>)}</div>
-                <div className="t-seg">{[['ma', 'MA'], ['swings', 'SWINGS'], ['vwap', 'VWAP'], ['levels', 'LEVELS']].map(([k, l]) => <button key={k} className={cx(show[k] && 'on')} onClick={() => setShow((s) => ({ ...s, [k]: !s[k] }))}>{l}</button>)}</div>
+                <div className="t-seg">{INTERVALS.filter((x) => x.k !== '15m').map((x) => <button key={x.k} className={cx(tf === x.k && 'on')} onClick={() => setTf(x.k)}>{x.label}</button>)}</div>
+                <div className="t-seg">{tfMeta.ranges.map(([l]) => <button key={l} className={cx(range === l && 'on')} onClick={() => setRange(l)}>{l}</button>)}</div>
+                <div className="t-seg">{[['ma', 'MA'], ['swings', 'SWINGS'], ['vwap', 'VWAP'], ['levels', 'LEVELS'], ['ichi', 'ICHIMOKU'], ['vp', 'VOL PROFILE']].map(([k, l]) => <button key={k} className={cx(show[k] && 'on')} onClick={() => setShow((x) => ({ ...x, [k]: !x[k] }))}>{l}</button>)}</div>
               </span>
             </div>
-            <CandleChart bars={liveBars} tech={T} show={show} n={Math.min(range, liveBars.length)} />
+            {tf !== '1d' && TB.loading && !TB.data ? <Loading what={`${sym} ${tfMeta.label} candles`} /> : tf !== '1d' && TB.error && !TB.data ? <Err msg={TB.error} retry={() => TB.reload(true)} /> : tfBars && Tt && (
+              <CandleChart bars={tfBars} visible={visible} height={440} show={{ ma: show.ma, ichi: show.ichi, vp: show.vp, volume: true }}
+                swings={show.swings ? Tt.structure.swings : []}
+                levels={show.levels ? [['PDH', Td.levels.pdh], ['PDL', Td.levels.pdl], ['PWH', Td.levels.pwh], ['PWL', Td.levels.pwl]] : []}
+                overlays={vwapSwing ? [{ values: vwapSwing, color: 'var(--text)', dash: '5 3', label: 'VWAP from last swing low' }] : []} />
+            )}
           </Panel>
 
-          <Panel className="c4" title="Market structure" info="structureTrend">
+          <Panel className="c4" title={`Market structure · ${tfMeta.label}`} info="structureTrend">
             <div className="t-kv">
               <span>Trend</span><b className={T.structure.trend === 'up' ? 'up' : T.structure.trend === 'down' ? 'dn' : ''}>{T.structure.trend === 'up' ? 'Higher highs & lows' : T.structure.trend === 'down' ? 'Lower highs & lows' : 'No clear trend'}</b>
-              <span>Last swing high</span><b>{fmt(T.structure.lastHigh?.price)} <span className="t-dim">{T.structure.lastHigh?.d}</span></b>
-              <span>Last swing low</span><b>{fmt(T.structure.lastLow?.price)} <span className="t-dim">{T.structure.lastLow?.d}</span></b>
+              <span>Last swing high</span><b>{fmt(T.structure.lastHigh?.price)} <span className="t-dim">{dl(T.structure.lastHigh?.d)}</span></b>
+              <span>Last swing low</span><b>{fmt(T.structure.lastLow?.price)} <span className="t-dim">{dl(T.structure.lastLow?.d)}</span></b>
               <span>Latest event <Info k={T.structure.event?.kind === 'CHOCH' ? 'CHOCH' : 'BOS'} /></span><b>{T.structure.event ? `${T.structure.event.kind} ${T.structure.event.dir}` : 'None (inside the last swings)'}</b>
             </div>
             {T.structure.event && <div className="t-note">{T.structure.event.text} at {fmt(T.structure.event.level)}.</div>}
             <div className="t-note">Swings: {T.structure.swings.slice(-6).map((s) => s.label).join(' · ')}</div>
           </Panel>
-          <Panel className="c4" title="Key levels" info="levels">
+          <Panel className="c4" title="Key levels · daily" info="levels">
             <div className="t-kv">
               <span>Previous day high / low</span><b>{fmt(T.levels.pdh)} / {fmt(T.levels.pdl)}</b>
               <span>Previous week high / low</span><b>{fmt(T.levels.pwh)} / {fmt(T.levels.pwl)}</b>
@@ -117,14 +108,9 @@ export default function Equity({ arg, go }) {
             </div>
             {T.fib && <><div className="t-pt" style={{ margin: '8px 0 4px' }}>Fibonacci (last swing) <Info k="fib" /></div><div className="t-kv">{T.fib.retrace.map((f) => [<span key={`a${f.r}`}>{(f.r * 100).toFixed(1)}% retrace</span>, <b key={`b${f.r}`}>{fmt(f.price)}</b>])}{T.fib.extend.slice(0, 2).map((f) => [<span key={`c${f.r}`}>{(f.r * 100).toFixed(1)}% extension</span>, <b key={`d${f.r}`}>{fmt(f.price)}</b>])}</div></>}
           </Panel>
-          <Panel className="c4" title="Volume profile · 6 months" info="vp">
-            {T.vp && <>
-              <div className="t-kv"><span>Point of control</span><b className="t-amb">{fmt(T.vp.poc)}</b><span>Value area high</span><b>{fmt(T.vp.vah)}</b><span>Value area low</span><b>{fmt(T.vp.val)}</b><span>Price vs value</span><b>{T.price > T.vp.vah ? 'Above value' : T.price < T.vp.val ? 'Below value' : 'Inside value'}</b></div>
-              <div style={{ marginTop: 8 }}>{[...T.vp.bins].reverse().filter((_, i) => i % 2 === 0).map((b) => { const mx = Math.max(...T.vp.bins.map((y) => y.v)); return <div key={b.price} className="t-row" style={{ gap: 6, flexWrap: 'nowrap', fontSize: 10, height: 9 }}><span className="mono t-dim" style={{ width: 54, textAlign: 'right' }}>{fmt(b.price)}</span><i style={{ height: 7, width: `${(b.v / mx) * 70}%`, background: Math.abs(b.price - T.vp.poc) < (T.vp.vah - T.vp.val) / 20 ? 'var(--t-amber)' : b.inValue ? 'var(--t-cyan)' : 'var(--line2)', display: 'block' }} /></div>; })}</div>
-            </>}
-          </Panel>
+          <VPPanel className="c4" bars={tfBars} tf={tf} price={T.price} />
 
-          <Panel className="c4" title="Trend & momentum" info="sma">
+          <Panel className="c4" title={`Trend & momentum · ${tfMeta.label}`} info="sma">
             <table className="t-tbl"><tbody>
               {[['SMA 20', 'sma20'], ['SMA 50', 'sma50'], ['SMA 200', 'sma200'], ['EMA 9', 'ema9'], ['EMA 20', 'ema20'], ['EMA 50', 'ema50'], ['EMA 200', 'ema200']].map(([l, k]) => <tr key={k}><td className="txt">{l}</td><td>{fmt(T.ma[k])}</td><td>{T.ma[k] == null ? '—' : <span className={T.price > T.ma[k] ? 'up' : 'dn'}>{T.price > T.ma[k] ? 'above' : 'below'} {Math.abs((T.price / T.ma[k] - 1) * 100).toFixed(1)}%</span>}</td></tr>)}
               <tr><td className="txt">RSI 14 <Info k="rsi" /></td><td>{T.rsi?.toFixed(1)}</td><td className={T.rsi > 70 ? 'dn' : T.rsi < 30 ? 'up' : 't-mut'}>{T.rsi > 70 ? 'stretched up' : T.rsi < 30 ? 'stretched down' : T.rsi > 50 ? 'bullish zone' : 'bearish zone'}</td></tr>
@@ -136,7 +122,7 @@ export default function Equity({ arg, go }) {
             </tbody></table>
             <div className="t-note">Moving-average checks passed: {T.trendChecks.filter(Boolean).length}/3 (above a rising 20 EMA, 50 EMA, 200 SMA).</div>
           </Panel>
-          <Panel className="c4" title="Volume & money flow" info="rvol">
+          <Panel className="c4" title={`Volume & money flow · ${tfMeta.label}`} info="rvol">
             <div className="t-kv">
               <span>Relative volume <Info k="rvol" /></span><b className={T.rvol > 1.5 ? 't-amb' : ''}>{T.rvol == null ? '—' : x(T.rvol, 2)}</b>
               <span>On-balance volume, 1 month <Info k="obv" /></span><b className={T.obvTrend > 0 ? 'up' : 'dn'}>{T.obvTrend > 0 ? 'Rising' : 'Falling'}</b>
@@ -159,6 +145,9 @@ export default function Equity({ arg, go }) {
             </div>}
           </Panel>
 
+          <Panel className="c12" title={`Ichimoku cloud · ${tfMeta.label}`} info="ichimoku" right={<button className="t-btn sm" onClick={() => setShow((x) => ({ ...x, ichi: !x.ichi }))}>{show.ichi ? 'Hide on chart' : 'Show on chart'}</button>}>
+            <div className="t-grid2"><div><IchimokuReading r={ICH} tfLabel={tfMeta.label} /></div><div><IchimokuGuide open /></div></div>
+          </Panel>
           <Panel className="c4" title="Candlestick patterns · last bars" info="candles">
             {T.candles.length ? <table className="t-tbl"><tbody>{T.candles.map(([n, d]) => <tr key={n}><td className="txt">{n}</td><td><Pill tone={d > 0 ? 'up' : d < 0 ? 'dn' : 'amb'}>{d > 0 ? 'bullish' : d < 0 ? 'bearish' : 'neutral'}</Pill></td></tr>)}</tbody></table> : <div className="t-dim">No standard pattern on the last bars.</div>}
             <div className="t-note">Only meaningful at a level that matters (supply/demand, a swept high or low, VWAP), with volume and structure agreeing.</div>
@@ -198,6 +187,41 @@ function Fundamentals({ F, E, cur, className }) {
           <div className="t-note">Insider (Form 4) filings in the last 90 days: {f.insider90 ?? '—'}. Earnings estimates and revisions aren’t free data <Info k="revisions" />.</div>
         </div>
       </div>
+    </Panel>
+  );
+}
+
+const VP_LOOKBACK = {
+  '1h': [['1W', 7], ['2W', 14], ['1M', 30], ['3M', 91], ['6M', 182]],
+  '4h': [['1W', 7], ['1M', 30], ['3M', 91], ['6M', 182], ['1Y', 365]],
+  '1d': [['1M', 30], ['3M', 91], ['6M', 182], ['1Y', 365], ['3Y', 1095], ['5Y', 1826]],
+  '1wk': [['1Y', 365], ['3Y', 1095], ['5Y', 1826], ['10Y', 3652], ['20Y', 7305]],
+};
+const tms = (d) => (typeof d === 'number' ? d : Date.parse(`${d}T00:00:00Z`));
+
+/** Volume at each price over a lookback you choose, on the chart's timeframe (hourly, 4-hour, daily or weekly bars) */
+function VPPanel({ bars, tf, price, className }) {
+  const opts = VP_LOOKBACK[tf] || VP_LOOKBACK['1d'];
+  const [lb, setLb] = useState(null);
+  const pick = opts.find((o) => o[0] === lb) || opts[tf === '1d' ? 2 : tf === '1wk' ? 2 : 1];
+  const vp = useMemo(() => {
+    if (!bars?.length) return null;
+    const cut = tms(bars.at(-1)[0]) - pick[1] * 864e5;
+    const sub = bars.filter((b) => tms(b[0]) >= cut);
+    return sub.length > 3 ? { ...volumeProfile(sub, 40), n: sub.length } : null;
+  }, [bars, pick[0]]); // eslint-disable-line
+  const mx = vp ? Math.max(...vp.bins.map((y) => y.v)) : 1;
+  const tfName = { '1h': 'hourly', '4h': '4-hour', '1d': 'daily', '1wk': 'weekly' }[tf];
+  return (
+    <Panel className={className} title={`Volume profile · ${pick[0]} of ${tfName} bars`} info="vp" right={<div className="t-seg">{opts.map(([l]) => <button key={l} className={cx(pick[0] === l && 'on')} onClick={() => setLb(l)}>{l}</button>)}</div>}>
+      {vp ? <>
+        <div className="t-kv"><span>Point of control</span><b className="t-amb">{fmt(vp.poc)}</b><span>Value area high / low</span><b>{fmt(vp.vah)} / {fmt(vp.val)}</b><span>Price vs value</span><b className={price > vp.vah ? 'up' : price < vp.val ? 'dn' : ''}>{price > vp.vah ? 'Above value' : price < vp.val ? 'Below value' : 'Inside value'}</b><span>Bars used</span><b>{vp.n}</b></div>
+        <div className="t-vp">{[...vp.bins].reverse().map((b) => {
+          const poc = Math.abs(b.price - vp.poc) < 1e-9, near = price >= b.price - (vp.bins[1].price - vp.bins[0].price) / 2 && price < b.price + (vp.bins[1].price - vp.bins[0].price) / 2;
+          return <div key={b.price} className={cx('row', near && 'now')}><span className="mono">{fmt(b.price)}</span><i style={{ width: `${(b.v / mx) * 100}%`, background: poc ? 'var(--t-amber)' : b.inValue ? 'var(--t-cyan)' : 'var(--line2)' }} /></div>;
+        })}</div>
+        <div className="t-note">Amber = most traded price (POC); blue = value area (70% of volume). High-volume shelves tend to hold price, thin areas get crossed fast. Turn on VOL PROFILE above to see it on the chart for the visible bars.</div>
+      </> : <div className="t-dim">Not enough bars in this window.</div>}
     </Panel>
   );
 }

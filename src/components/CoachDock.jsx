@@ -22,7 +22,8 @@ const TONE = {
  * Plus a once-a-day "Before you trade" popup and a post-loss nudge.
  */
 export default function CoachDock() {
-  const { trades, breakEven, settings, updateUser, notify, isAdmin } = useApp();
+  const { trades, breakEven, settings, updateUser, notify, can } = useApp();
+  const isAdmin = can('calm'); // the Calm buttons need the Calm page
   const nav = useNavigate();
   const lookback = settings.coach?.lookback || 5;
   // Starts collapsed on phones and iPads (unless opened before) so it doesn't cover the page

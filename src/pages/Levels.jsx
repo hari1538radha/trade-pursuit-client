@@ -5,6 +5,7 @@ import { Seg, Field } from '../components/ui.jsx';
 import Board from '../components/Board.jsx';
 import { analyse, WINDOWS, STATE_TEXT } from '../lib/sdlevels.js';
 import { cls } from '../lib/format.js';
+import { ichimoku, ichimokuReading, ICHIMOKU_GUIDE } from '../lib/ichimoku.js';
 
 const SYMBOLS = [{ value: 'XAUUSD', label: 'Gold' }, { value: 'NAS100', label: 'Nasdaq' }, { value: 'XAGUSD', label: 'Silver' }];
 const DIGITS = { XAUUSD: 2, NAS100: 1, XAGUSD: 3 };
@@ -20,6 +21,7 @@ export default function Levels() {
   const [symbol, setSymbol] = useState(saved.symbol || 'XAUUSD');
   const [lookback, setLookback] = useState(saved.lookback || 20);
   const [winId, setWinId] = useState(saved.win || 'tokyo');
+  const [ichi, setIchi] = useState(saved.ichi ?? true);
   const [myClose, setMyClose] = useState('');
   const [data, setData] = useState(null);
   const [err, setErr] = useState('');
@@ -32,7 +34,7 @@ export default function Levels() {
     setBusy(false);
   };
   useEffect(() => { setMyClose(''); fetchBars(); }, [symbol]); // eslint-disable-line
-  useEffect(() => { try { localStorage.setItem(LS, JSON.stringify({ symbol, lookback, win: winId })); } catch { /* ignore */ } }, [symbol, lookback, winId]);
+  useEffect(() => { try { localStorage.setItem(LS, JSON.stringify({ symbol, lookback, win: winId, ichi })); } catch { /* ignore */ } }, [symbol, lookback, winId, ichi]);
   useEffect(() => { const t = setInterval(() => { setNow(Date.now()); }, 60e3); const r = setInterval(fetchBars, 5 * 60e3); return () => { clearInterval(t); clearInterval(r); }; }, [symbol]); // eslint-disable-line
 
   const win = WINDOWS.find((w) => w.id === winId) || WINDOWS[0];
@@ -43,6 +45,13 @@ export default function Levels() {
       return analyse(data.bars, { lookback, win, basis: data.basis || 0, now: data.asOf || now, anchorOverride });
     } catch (e) { return { error: e.message }; }
   }, [data, lookback, winId, now, myClose]); // eslint-disable-line
+  // Ichimoku on the same hourly bars, moved onto spot/CFD prices like the levels
+  const ich = useMemo(() => {
+    if (!data?.bars?.length || data.bars.length < 120) return null;
+    const bs = data.basis || 0, b = data.bars.map((x) => [x[0], x[1] - bs, x[2] - bs, x[3] - bs, x[4] - bs, x[5] || 0]);
+    const I = ichimoku(b);
+    return { I, idx: new Map(b.map((x, i) => [x[0], i])), n: b.length, reading: ichimokuReading(b, I) };
+  }, [data]);
   const dg = DIGITS[symbol];
   const f = (v) => (v == null ? '—' : v.toLocaleString('en-US', { minimumFractionDigits: dg, maximumFractionDigits: dg }));
   const pts = (v) => (v == null ? '—' : v.toLocaleString('en-US', { maximumFractionDigits: symbol === 'XAGUSD' ? 3 : 1 }));
@@ -83,14 +92,15 @@ export default function Levels() {
         <OpeningCard data-blk="opening" data-span={4} o={res.opening} sd={res.daily.sd} f={f} pts={pts} />
 
         <div data-blk="chart" data-span={8} className="card" style={{ padding: '14px 10px 8px' }}>
-          <div className="row between" style={{ padding: '0 6px 6px' }}><b>{name} · hourly · last sessions</b><span className="muted small">Solid = daily levels · dashed = weekly · shaded = Asian session</span></div>
-          <LevelsChart r={res} f={f} />
+          <div className="row between wrap" style={{ padding: '0 6px 6px', gap: 8 }}><b>{name} · hourly · last sessions</b><span className="row" style={{ gap: 10 }}><span className="muted small">Solid = daily levels · dashed = weekly · shaded = Asian session</span><label className="row small" style={{ gap: 6, cursor: 'pointer' }}><input type="checkbox" checked={ichi} onChange={(e) => setIchi(e.target.checked)} /> Ichimoku</label></span></div>
+          <LevelsChart r={res} f={f} ich={ichi ? ich : null} />
         </div>
         <StateCard data-blk="state" data-span={4} s={res.state} />
 
         <StatsCard data-blk="stats" data-span={6} st={res.stats} sd={res.daily.sd} pts={pts} />
         <HistoryCard data-blk="history" data-span={6} rows={res.history} pts={pts} />
 
+        <IchimokuCard data-blk="ichimoku" data-span={12} ich={ich} f={f} name={name} />
         <Explainer data-blk="how" />
       </>}
     </Board>
@@ -256,7 +266,7 @@ function Explainer() {
 }
 
 /** Hourly candles with daily (solid) and weekly (dashed) levels and the Asian session shaded */
-function LevelsChart({ r, f }) {
+function LevelsChart({ r, f, ich }) {
   const wrap = useRef(null);
   const [w, setW] = useState(800);
   useEffect(() => {
@@ -271,11 +281,17 @@ function LevelsChart({ r, f }) {
     ...['p2', 'p1', 'anchor', 'm1', 'm2'].map((k) => ({ k, v: d[k], label: k === 'anchor' ? 'Prev close' : { p2: '+2SD', p1: '+1SD', m1: '−1SD', m2: '−2SD' }[k], dash: false })),
     ...(wk ? ['p1', 'm1', 'p2', 'm2'].map((k) => ({ k, v: wk[k], label: `W ${{ p2: '+2SD', p1: '+1SD', m1: '−1SD', m2: '−2SD' }[k]}`, dash: true })) : []),
   ];
-  const lo = Math.min(...c.map((x) => x.l)), hi = Math.max(...c.map((x) => x.h));
+  // Ichimoku series for the candles on screen (+ 26 hours of cloud ahead)
+  const i0 = ich ? ich.idx.get(c[0].t) : null;
+  const ahead = ich && i0 != null ? ich.I.shift : 0;
+  const at = (arr, k) => (ich && i0 != null ? arr[i0 + k] ?? null : null);
+  const S = c.length + ahead;
+  const ichVals = ahead ? Array.from({ length: S }, (_, k) => [at(ich.I.spanA, k), at(ich.I.spanB, k), k < c.length ? at(ich.I.kijun, k) : null]).flat().filter((v) => v != null) : [];
+  const lo = Math.min(...c.map((x) => x.l), ...ichVals), hi = Math.max(...c.map((x) => x.h), ...ichVals);
   // show the daily ±2SD and whatever price did; weekly lines only if they're near
   const y0 = Math.min(lo, d.m2) - d.sd * 0.15, y1 = Math.max(hi, d.p2) + d.sd * 0.15;
   const Y = (v) => padT + (1 - (v - y0) / (y1 - y0)) * (H - padT - padB);
-  const cw = (w - padR - padL) / Math.max(1, c.length);
+  const cw = (w - padR - padL) / Math.max(1, S);
   const X = (i) => padL + i * cw + cw / 2;
   const idxAt = (t) => c.findIndex((x) => x.t >= t);
   const o = r.opening;
@@ -293,8 +309,45 @@ function LevelsChart({ r, f }) {
           const col = x.c >= x.o ? '#10b981' : '#f43f5e';
           return <g key={x.t}><line x1={X(i)} x2={X(i)} y1={Y(x.h)} y2={Y(x.l)} stroke={col} /><rect x={X(i) - Math.max(1, cw * 0.32)} width={Math.max(1.5, cw * 0.64)} y={Y(Math.max(x.o, x.c))} height={Math.max(1, Math.abs(Y(x.o) - Y(x.c)))} fill={col} /></g>;
         })}
+        {ahead > 0 && (() => {
+          const line = (arr, len) => Array.from({ length: len }, (_, k) => at(arr, k)).map((v, k) => (v == null ? null : `${X(k).toFixed(1)},${Y(v).toFixed(1)}`)).filter(Boolean).join(' ');
+          const polys = [];
+          for (let k = 0; k < S - 1; k++) { const a0 = at(ich.I.spanA, k), b0 = at(ich.I.spanB, k), a1 = at(ich.I.spanA, k + 1), b1 = at(ich.I.spanB, k + 1); if ([a0, b0, a1, b1].some((v) => v == null)) continue; polys.push(<polygon key={k} points={`${X(k)},${Y(a0)} ${X(k + 1)},${Y(a1)} ${X(k + 1)},${Y(b1)} ${X(k)},${Y(b0)}`} fill={a0 >= b0 ? '#10b981' : '#f43f5e'} opacity={0.12} />); }
+          return <g>{polys}<rect x={X(c.length - 1) + cw / 2} y={padT} width={ahead * cw} height={H - padT - padB} fill="var(--line)" opacity="0.25" />
+            <polyline points={line(ich.I.tenkan, c.length)} fill="none" stroke="#2563eb" strokeWidth="1.3" />
+            <polyline points={line(ich.I.kijun, c.length)} fill="none" stroke="#dc2626" strokeWidth="1.5" />
+            <polyline points={line(ich.I.chikou, c.length)} fill="none" stroke="#7c3aed" strokeWidth="1" opacity="0.7" /></g>;
+        })()}
         {labels.map((l) => <text key={l.label} x={w - padR + 6} y={l.ly + 4} fontSize="11" fill={C[l.k]} opacity={l.dash ? 0.75 : 1}>{l.label} {f(l.v)}</text>)}
       </svg>
+      {ahead > 0 && <div className="row wrap small" style={{ gap: 12, padding: '2px 6px 0' }}><span style={{ color: '#2563eb' }}>— Tenkan (9)</span><span style={{ color: '#dc2626' }}>— Kijun (26)</span><span style={{ color: '#10b981' }}>▒ cloud, drawn 26 hours ahead</span><span style={{ color: '#7c3aed' }}>— Chikou (close, 26 hours back)</span></div>}
+    </div>
+  );
+}
+
+/** Ichimoku on the hourly chart: today's reading, and what each line means */
+function IchimokuCard({ ich, f, name }) {
+  const [open, setOpen] = useState(false);
+  const r = ich?.reading, G = ICHIMOKU_GUIDE;
+  const tone = (v) => (v > 0 ? 'var(--green)' : v < 0 ? 'var(--red)' : 'var(--text2)');
+  return (
+    <div className="card">
+      <div className="row between wrap" style={{ gap: 8 }}>
+        <div><b style={{ fontSize: 16 }}>Ichimoku cloud · {name} hourly</b><div className="muted small" style={{ marginTop: 2 }}>Trend, momentum and support/resistance at a glance (9 / 26 / 52).</div></div>
+        {r && <span className="tag" style={{ color: tone(r.score), fontSize: 13 }}>{r.bias} · {r.score > 0 ? '+' : ''}{r.score} of 4</span>}
+      </div>
+      {r ? (
+        <div className="ichi-grid">
+          {r.checks.map(([k, v, text]) => <div key={k} className="ichi-chk" style={{ borderColor: tone(v) }}><b style={{ color: tone(v) }}>{v > 0 ? '▲' : v < 0 ? '▼' : '●'} {k}</b><span className="muted small">{text}</span></div>)}
+          <div className="ichi-chk"><b>Lines now</b><span className="small mono">Tenkan {f(r.tenkan)} · Kijun {f(r.kijun)}<br />Cloud {f(r.bot)} – {f(r.top)}</span></div>
+        </div>
+      ) : <p className="muted small">Needs more hourly history.</p>}
+      <button className="row" style={{ gap: 6, marginTop: 10, color: 'var(--blue)' }} onClick={() => setOpen((v) => !v)}><ChevronDown size={15} style={{ transform: open ? 'rotate(180deg)' : 'none', transition: '.2s' }} /> {open ? 'Hide' : 'How Ichimoku works'}</button>
+      {open && <div className="small" style={{ marginTop: 8, lineHeight: 1.6 }}>
+        <p style={{ marginTop: 0 }}>{G.what}</p>
+        <div className="ichi-lines">{G.lines.map(([n, form, use, col]) => <div key={n}><b><i style={{ display: 'inline-block', width: 12, height: 3, background: col, marginRight: 6, verticalAlign: 'middle' }} />{n}</b><div className="muted">{form}</div><div>{use}</div></div>)}</div>
+        <ul style={{ paddingLeft: 18 }}>{G.how.map((x) => <li key={x}>{x}</li>)}</ul>
+      </div>}
     </div>
   );
 }

@@ -24,14 +24,17 @@ import Traders from './pages/Traders.jsx';
 import Money from './pages/Money.jsx';
 import Payouts from './pages/Payouts.jsx';
 import Life from './pages/Life.jsx';
+import Access from './pages/Access.jsx';
+import UpdateNotice from './components/UpdateNotice.jsx';
 
 // In-memory routing in the static preview, clean URLs when served by the API server.
 const Router = import.meta.env.VITE_DEMO === 'true' ? MemoryRouter : BrowserRouter;
 
 export default function App() {
-  const { user, booting, isAdmin } = useApp();
-  // Admin-only pages: users are sent back to the dashboard
-  const admin = (el) => (isAdmin ? el : <Navigate to="/" replace />);
+  const { user, booting, isSuper, can, canTerminal } = useApp();
+  // Admin pages: each admin opens only the sections the super admin gave them; others go back to the dashboard
+  const admin = (el, key) => (can(key) ? el : <Navigate to="/" replace />);
+  const superOnly = (el) => (isSuper ? el : <Navigate to="/" replace />);
   const [slow, setSlow] = useState(false);
   useEffect(() => { const t = setTimeout(() => setSlow(true), 4000); return () => clearTimeout(t); }, []);
   if (booting) return (
@@ -45,28 +48,30 @@ export default function App() {
   if (!user) return <Auth />;
   return (
     <Router>
+      <UpdateNotice />
       <Routes>
-        <Route path="terminal/*" element={admin(<Suspense fallback={<div style={{ position: 'fixed', inset: 0, background: '#000', color: '#ffb000', display: 'grid', placeItems: 'center', fontFamily: 'monospace' }}>LOADING TERMINAL…</div>}><Terminal /></Suspense>)} />
+        <Route path="terminal/*" element={(canTerminal ? (<Suspense fallback={<div style={{ position: 'fixed', inset: 0, background: '#000', color: '#ffb000', display: 'grid', placeItems: 'center', fontFamily: 'monospace' }}>LOADING TERMINAL…</div>}><Terminal /></Suspense>) : <Navigate to="/" replace />)} />
         <Route element={<Layout />}>
           <Route index element={<Dashboard />} />
           <Route path="journal" element={<Journal />} />
           <Route path="analytics" element={<Analytics />} />
           <Route path="propfirm" element={<Propfirm />} />
           <Route path="strategy" element={<Strategy />} />
-          <Route path="options" element={admin(<Options />)} />
-          <Route path="stocks" element={admin(<Stocks />)} />
-          <Route path="goldbach" element={admin(<Goldbach />)} />
-          <Route path="levels" element={admin(<Levels />)} />
+          <Route path="options" element={admin(<Options />, 'options')} />
+          <Route path="stocks" element={admin(<Stocks />, 'stocks')} />
+          <Route path="goldbach" element={admin(<Goldbach />, 'goldbach')} />
+          <Route path="levels" element={admin(<Levels />, 'levels')} />
           <Route path="macro" element={<Navigate to="/terminal/desk" replace />} />
-          <Route path="notes" element={admin(<Notes />)} />
-          <Route path="quiz" element={admin(<Quiz />)} />
-          <Route path="calm" element={admin(<Calm />)} />
+          <Route path="notes" element={admin(<Notes />, 'notes')} />
+          <Route path="quiz" element={admin(<Quiz />, 'quiz')} />
+          <Route path="calm" element={admin(<Calm />, 'calm')} />
           <Route path="news" element={<News />} />
-          <Route path="money" element={admin(<Money />)} />
-          <Route path="payouts" element={admin(<Payouts />)} />
-          <Route path="lifestyle" element={admin(<Life />)} />
-          <Route path="traders" element={admin(<Traders />)} />
-          <Route path="traders/:id" element={admin(<Traders />)} />
+          <Route path="money" element={admin(<Money />, 'money')} />
+          <Route path="payouts" element={admin(<Payouts />, 'payouts')} />
+          <Route path="lifestyle" element={admin(<Life />, 'lifestyle')} />
+          <Route path="traders" element={admin(<Traders />, 'traders')} />
+          <Route path="access" element={superOnly(<Access />)} />
+          <Route path="traders/:id" element={admin(<Traders />, 'traders')} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

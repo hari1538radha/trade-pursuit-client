@@ -101,6 +101,7 @@ export default function GlobeMod() {
         const m = kind === 'e' ? MARKETS.find((x) => x.s === sym) : kind === 'f' ? MARKETS.find((x) => x.ccy?.[0] === sym) : HUBS.find((h) => h.s === sym);
         const v = kind === 'f' ? (q?.chp == null ? null : q.chp * m.ccy[1]) : q?.chp;
         const label = kind === 'e' ? m.c : kind === 'f' ? m.ccy[2] : m.n;
+        if (kind === 'e') d.el.style.transform = { '^FTSE': 'translate(-108%,-115%)', '^GDAXI': 'translate(4%,-150%)', '^HSI': 'translate(6%,-40%)', '000001.SS': 'translate(-50%,-170%)', '^KS11': 'translate(8%,-120%)' }[sym] || '';
         d.el.innerHTML = `<b style="color:var(--text)">${label}</b> <span style="color:${v == null ? 'var(--muted)' : v >= 0 ? 'var(--t-up)' : 'var(--t-dn)'}">${v == null ? '…' : `${v > 0 ? '+' : ''}${v.toFixed(2)}%`}</span>`;
       }
       g.htmlElementsData(pinData);

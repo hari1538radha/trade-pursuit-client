@@ -1,8 +1,9 @@
 // Browser-only backend used for the hosted preview (VITE_DEMO=true).
 // Same shape as the HTTP API, persisted in localStorage.
+import { can } from '../lib/access.js';
 import firmsCatalog from '@shared/firms.json';
 import { sampleMacro } from '../lib/macroSample.js';
-import { sampleSnapshot, sampleStream, sampleHistory, sampleTerminalMacro, sampleCot, sampleBreadth, sampleEquity, sampleCalendar, sampleBars, sampleUniverse } from '../terminal/sample.js';
+import { sampleSnapshot, sampleStream, sampleHistory, sampleTerminalMacro, sampleCot, sampleBreadth, sampleEquity, sampleCalendar, sampleBars, sampleUniverse, sampleFxStrength, sampleSearch, sampleQuotes } from '../terminal/sample.js';
 import { setToken, getToken } from './http.js';
 import { fetchNewsDirect } from './news.js';
 import { ymd, addDays, parseYmd } from '../lib/dates.js';
@@ -13,7 +14,7 @@ const pkey = (kind) => ({ 'money/entries': 'entries', 'money/emis': 'emis', 'mon
 function seedPersonal() {
   db.personal ||= {};
   const u = db.users.find((x) => x.id === getToken());
-  if (!u || u.role !== 'admin' || db.personal.seeded === u.id) return;
+  if (!u || !['admin', 'superadmin'].includes(u.role) || db.personal.seeded === u.id) return;
   db.personal.seeded = u.id;
   let s = 5; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   const day = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -322,6 +323,7 @@ export const demoApi = {
       for (const p of payouts) if (!hp.has(key(p, p.net))) { db.personal.payouts.push({ id: id(), user: uid, ...p }); b++; }
       save(); return wait({ purchases: a, payouts: b, skipped: purchases.length + payouts.length - a - b });
     },
+    async importReview() { if (me().role !== 'superadmin') throw fail(403, 'Only the super admin can do this'); return wait({ purchases: 0, payouts: 0, skipped: 0 }); },
     async days(from) { me(); seedPersonal(); return wait({ items: (db.personal.days || []).filter((x) => x.user === me().id && (!from || x.date >= from)).sort((a, b) => b.date.localeCompare(a.date)) }); },
     async saveDay(date, b) {
       db.personal.days ||= [];
@@ -333,7 +335,7 @@ export const demoApi = {
   },
   admin: {
     async users() {
-      if (me().role !== 'admin') throw fail(403, 'This page is for admins only');
+      if (!can(me(), 'traders') && me().role !== 'superadmin') throw fail(403, 'This page is for admins only');
       return wait({ users: db.users.map((u) => {
         const stats = {};
         for (const mode of ['live', 'paper']) {
@@ -342,11 +344,11 @@ export const demoApi = {
           const ds = ts.map((t) => t.date).sort();
           stats[mode] = { trades: ts.length, pnl: ts.reduce((a, t) => a + (t.pnl || 0), 0), wins: ts.filter((t) => t.pnl > 0).length, losses: ts.filter((t) => t.pnl < 0).length, offPlan: ts.filter((t) => t.followedPlan === false).length, first: ds[0], last: ds.at(-1) };
         }
-        return { id: u.id, username: u.username, displayName: u.displayName, role: u.role || 'user', joined: u.createdAt, stats };
+        return { id: u.id, username: u.username, displayName: u.displayName, role: u.role || 'user', perms: u.role === 'admin' ? u.perms ?? null : null, accessLevel: u.accessLevel || null, joined: u.createdAt, stats };
       }) });
     },
     async user(uid) {
-      if (me().role !== 'admin') throw fail(403, 'This page is for admins only');
+      if (!can(me(), 'traders')) throw fail(403, 'This page is for admins only');
       const u = db.users.find((x) => x.id === uid); if (!u) throw fail(404, 'Trader not found');
       return wait({
         user: { id: u.id, username: u.username, displayName: u.displayName, role: u.role || 'user', joined: u.createdAt, bio: u.bio, settings: { breakEven: u.settings?.breakEven || 0, donts: u.settings?.donts || [] } },
@@ -355,11 +357,21 @@ export const demoApi = {
         plans: db.plans.filter((p) => p.user === uid).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 30),
       });
     },
-    async setRole(uid, role) {
+    async setRole(uid, role) { return demoApi.admin.setAccess(uid, { role }); },
+    async setAccess(uid, b) {
+      if (me().role !== 'superadmin') throw fail(403, 'Only the super admin can do this');
       const u = db.users.find((x) => x.id === uid); if (!u) throw fail(404, 'Trader not found');
-      if (role === 'user' && uid === me().id && !db.users.some((x) => x.id !== uid && x.role === 'admin')) throw fail(400, "You're the only admin. Make someone else admin first.");
-      u.role = role; save(); return wait({ ok: true, role });
+      if (u.role === 'superadmin') throw fail(400, 'The super admin always has full access');
+      if (b.role && !['user', 'admin'].includes(b.role)) throw fail(400, 'role must be user or admin');
+      if (b.role) u.role = b.role;
+      if (b.perms !== undefined) u.perms = b.perms === null ? undefined : b.perms;
+      if (b.accessLevel !== undefined) u.accessLevel = b.accessLevel || undefined;
+      if (u.role === 'user') { delete u.perms; delete u.accessLevel; }
+      save(); return wait({ ok: true, role: u.role, perms: u.role === 'admin' ? u.perms ?? null : null, accessLevel: u.accessLevel || null });
     },
+    async catalog() { return wait({}); },
+    async reviewCopies() { if (me().role !== 'superadmin') throw fail(403, 'Only the super admin can do this'); return wait({ purchases: 0, payouts: 0, admins: [] }); },
+    async removeReviewCopies() { return wait({ purchases: 0, payouts: 0 }); },
   },
   markets: {
     async range() { throw fail(503, 'live prices need the API server'); },
@@ -419,8 +431,11 @@ export const demoApi = {
     async breadth(basket) { return wait(sampleBreadth(basket)); },
     async equity(symbol) { if (!/^[A-Za-z0-9^.\-=&_]{1,25}$/.test(String(symbol || ''))) throw fail(400, 'Enter a valid symbol, e.g. AAPL, RELIANCE.NS, ^NSEI'); return wait(sampleEquity(symbol)); },
     async calendar() { return wait(sampleCalendar()); },
-    async bars(symbol, interval = '1d') { if (!/^[A-Za-z0-9^.\-=&_]{1,25}$/.test(String(symbol || ''))) throw fail(400, 'Enter a valid symbol'); if (!['15m', '1h', '1d', '1wk'].includes(interval)) throw fail(400, 'interval must be 15m, 1h, 1d or 1wk'); return wait(sampleBars(symbol, interval)); },
+    async bars(symbol, interval = '1d') { if (!/^[A-Za-z0-9^.\-=&_]{1,25}$/.test(String(symbol || ''))) throw fail(400, 'Enter a valid symbol'); if (!['15m', '1h', '4h', '1d', '1wk'].includes(interval)) throw fail(400, 'interval must be 15m, 1h, 4h, 1d or 1wk'); return wait(sampleBars(symbol, interval)); },
     async universe() { return wait(sampleUniverse()); },
+    async fxstrength(win = '1d') { return wait(sampleFxStrength(win)); },
+    async search(q) { return wait(sampleSearch(q)); },
+    async quotes(symbols) { const all = sampleQuotes(); return wait({ quotes: symbols.map((s) => all.find((q) => q.s === s)).filter(Boolean) }); },
     stream(onEvent, onState) { return sampleStream(onEvent, onState); },
   },
   notes: {
@@ -555,12 +570,12 @@ export const demoApi = {
         });
       }
     }
-    me().role = 'admin';
+    me().role = 'superadmin'; // the preview signs you in as the owner (super admin)
     // Two sample friends (normal users) so the admin Traders page has people to show
     const mine = db.trades.filter((t) => t.user === uid);
     [['priya_fx', 'Priya', 0.8], ['rahul.nq', 'Rahul', 1.35]].forEach(([uname, dname, k], fi) => {
       if (db.users.some((x) => x.username === uname)) return;
-      const f = newUser(uname, 'x', dname); f.role = 'user'; db.users.push(f);
+      const f = newUser(uname, 'x', dname); f.role = fi ? 'admin' : 'user'; if (fi) { f.perms = ['terminal:GLOBE', 'terminal:MON', 'terminal:HEAT', 'terminal:CHART', 'terminal:EQ', 'notes', 'levels']; f.accessLevel = null; } db.users.push(f);
       const acc = { ...fp, id: id(), user: f.id, name: fi ? 'Apex 50K' : 'FTMO 100K', firmName: fi ? 'Apex Trader Funding' : 'FTMO', size: fi ? 50000 : 100000 };
       db.accounts.push(acc);
       let s2 = 31 + fi * 17; const r2 = () => ((s2 = (s2 * 16807) % 2147483647) / 2147483647);

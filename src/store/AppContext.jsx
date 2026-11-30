@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api, getToken, setToken } from '../api/index.js';
+import { can, canAnyTerminal } from '../lib/access.js';
 
 const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);
@@ -104,7 +105,10 @@ export function AppProvider({ children }) {
     openModal: (type, props = {}) => setModal({ type, props }), closeModal: () => setModal(null),
     ask, confirmAsk: (msg, type) => new Promise((resolve) => setAsk({ msg, type, resolve })), closeAsk: (v) => { ask?.resolve(v); setAsk(null); },
     settings: user?.settings || {}, breakEven: user?.settings?.breakEven || 0,
-    isAdmin: user?.role === 'admin',
+    isAdmin: user?.role === 'admin' || user?.role === 'superadmin',
+    isSuper: user?.role === 'superadmin',
+    can: (key) => can(user, key),
+    canTerminal: canAnyTerminal(user),
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

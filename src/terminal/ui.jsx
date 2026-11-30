@@ -122,3 +122,12 @@ export function useTermTheme() {
 }
 /** Read a theme colour (for canvas/WebGL that can't use CSS variables) */
 export const cssVar = (el, name, fallback) => { try { return getComputedStyle(el).getPropertyValue(name).trim() || fallback; } catch { return fallback; } };
+
+/** "updated 2 min ago" with a refresh button; data refreshes itself, this shows how fresh it is */
+export function Fresh({ at, refreshing, onRefresh }) {
+  const now = useNow();
+  if (!at) return null;
+  const s = Math.max(0, Math.round((now - at) / 1000));
+  const ago = s < 60 ? `${s}s` : s < 3600 ? `${Math.round(s / 60)} min` : `${Math.round(s / 3600)} h`;
+  return <span className="t-fresh" title="This data refreshes itself while the page is open">{refreshing ? <i className="t-spin" /> : <i className="t-dot on" />}updated {ago} ago{onRefresh && <button onClick={onRefresh} aria-label="Refresh now">↻</button>}</span>;
+}

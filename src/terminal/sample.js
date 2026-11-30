@@ -19,18 +19,18 @@ export const WORLD = [
   ['399001.SS', 'Shenzhen Component', 'Asia', 13200, 0.014], ['^STI', 'Straits Times (Singapore)', 'Asia', 4520, 0.007], ['^JKSE', 'Jakarta Composite', 'Asia', 8500, 0.011], ['^KLSE', 'KLCI (Malaysia)', 'Asia', 1610, 0.007], ['^SET.BK', 'SET (Thailand)', 'Asia', 1270, 0.01], ['PSEI.PS', 'PSEi (Philippines)', 'Asia', 5900, 0.01], ['^NZ50', 'NZX 50 (New Zealand)', 'Asia', 13400, 0.007],
   ['^TA125.TA', 'TA-125 (Israel)', 'MEA', 3450, 0.011], ['^TASI.SR', 'Tadawul (Saudi Arabia)', 'MEA', 10900, 0.009], ['XU100.IS', 'BIST 100 (Turkey)', 'MEA', 11000, 0.016], ['^CASE30', 'EGX 30 (Egypt)', 'MEA', 40500, 0.012], ['^J203.JO', 'JSE All Share (South Africa)', 'MEA', 112000, 0.01],
   ['^IRX', 'US 13-week T-bill yield', 'Rates', 3.62, 0.004], ['^FVX', 'US 5-year yield', 'Rates', 3.85, 0.012], ['^TNX', 'US 10-year yield', 'Rates', 4.21, 0.011], ['^TYX', 'US 30-year yield', 'Rates', 4.78, 0.009], ['ZN=F', '10-year T-note futures', 'Rates', 112.5, 0.003],
-  ['DX-Y.NYB', 'US dollar index (DXY)', 'FX', 99.6, 0.004], ['EURUSD=X', 'EUR/USD', 'FX', 1.158, 0.004], ['USDJPY=X', 'USD/JPY', 'FX', 155.2, 0.006], ['GBPUSD=X', 'GBP/USD', 'FX', 1.312, 0.005], ['USDINR=X', 'USD/INR', 'FX', 89.2, 0.002], ['USDCNY=X', 'USD/CNY', 'FX', 7.08, 0.002], ['AUDUSD=X', 'AUD/USD', 'FX', 0.652, 0.006], ['USDCHF=X', 'USD/CHF', 'FX', 0.8, 0.005], ['USDCAD=X', 'USD/CAD', 'FX', 1.40, 0.003], ['USDMXN=X', 'USD/MXN', 'FX', 18.4, 0.006], ['USDBRL=X', 'USD/BRL', 'FX', 5.35, 0.008], ['USDKRW=X', 'USD/KRW', 'FX', 1465, 0.005], ['USDSGD=X', 'USD/SGD', 'FX', 1.30, 0.003], ['USDZAR=X', 'USD/ZAR', 'FX', 17.2, 0.008], ['AUDJPY=X', 'AUD/JPY', 'FX', 101.2, 0.007],
-  ['GC=F', 'Gold', 'Commodities', 4396, 0.011], ['SI=F', 'Silver', 'Commodities', 53.2, 0.02], ['CL=F', 'WTI crude', 'Commodities', 60.5, 0.02], ['BZ=F', 'Brent crude', 'Commodities', 64.1, 0.019], ['NG=F', 'Natural gas', 'Commodities', 4.2, 0.035], ['HG=F', 'Copper', 'Commodities', 5.1, 0.015], ['PL=F', 'Platinum', 'Commodities', 1580, 0.018], ['ZW=F', 'Wheat', 'Commodities', 540, 0.016], ['ZC=F', 'Corn', 'Commodities', 435, 0.013], ['ZS=F', 'Soybeans', 'Commodities', 1120, 0.011],
-  ['BTC-USD', 'Bitcoin', 'Crypto', 92000, 0.03], ['ETH-USD', 'Ether', 'Crypto', 3050, 0.04],
+  ['DX-Y.NYB', 'US dollar index (DXY)', 'FX', 99.6, 0.004], ['EURUSD=X', 'EUR/USD', 'FX', 1.158, 0.004], ['USDJPY=X', 'USD/JPY', 'FX', 155.2, 0.006], ['GBPUSD=X', 'GBP/USD', 'FX', 1.312, 0.005], ['USDINR=X', 'USD/INR', 'FX', 89.2, 0.002], ['USDCNY=X', 'USD/CNY', 'FX', 7.08, 0.002], ['AUDUSD=X', 'AUD/USD', 'FX', 0.652, 0.006], ['USDCHF=X', 'USD/CHF', 'FX', 0.8, 0.005], ['USDCAD=X', 'USD/CAD', 'FX', 1.40, 0.003], ['USDMXN=X', 'USD/MXN', 'FX', 18.4, 0.006], ['USDBRL=X', 'USD/BRL', 'FX', 5.35, 0.008], ['USDKRW=X', 'USD/KRW', 'FX', 1465, 0.005], ['USDSGD=X', 'USD/SGD', 'FX', 1.30, 0.003], ['USDZAR=X', 'USD/ZAR', 'FX', 17.2, 0.008], ['AUDJPY=X', 'AUD/JPY', 'FX', 101.2, 0.007], ['NZDUSD=X', 'NZD/USD', 'FX', 0.574, 0.006], ['EURGBP=X', 'EUR/GBP', 'FX', 0.882, 0.003], ['EURJPY=X', 'EUR/JPY', 'FX', 179.7, 0.006], ['GBPJPY=X', 'GBP/JPY', 'FX', 203.6, 0.007], ['EURCHF=X', 'EUR/CHF', 'FX', 0.928, 0.003], ['USDHKD=X', 'USD/HKD', 'FX', 7.78, 0.0004], ['USDTRY=X', 'USD/TRY', 'FX', 42.5, 0.004], ['USDIDR=X', 'USD/IDR', 'FX', 16650, 0.003],
+  ['GC=F', 'Gold', 'Commodities', 4396, 0.011], ['SI=F', 'Silver', 'Commodities', 53.2, 0.02], ['CL=F', 'WTI crude', 'Commodities', 60.5, 0.02], ['BZ=F', 'Brent crude', 'Commodities', 64.1, 0.019], ['NG=F', 'Natural gas', 'Commodities', 4.2, 0.035], ['HG=F', 'Copper', 'Commodities', 5.1, 0.015], ['PL=F', 'Platinum', 'Commodities', 1580, 0.018], ['ZW=F', 'Wheat', 'Commodities', 540, 0.016], ['ZC=F', 'Corn', 'Commodities', 435, 0.013], ['ZS=F', 'Soybeans', 'Commodities', 1120, 0.011], ['PA=F', 'Palladium', 'Commodities', 1420, 0.024], ['HO=F', 'Heating oil', 'Commodities', 2.31, 0.02], ['RB=F', 'Gasoline', 'Commodities', 1.92, 0.021], ['KC=F', 'Coffee', 'Commodities', 395, 0.025], ['SB=F', 'Sugar', 'Commodities', 15.1, 0.02], ['CC=F', 'Cocoa', 'Commodities', 5300, 0.03], ['CT=F', 'Cotton', 'Commodities', 64.5, 0.014], ['LE=F', 'Live cattle', 'Commodities', 222, 0.01],
+  ['BTC-USD', 'Bitcoin', 'Crypto', 92000, 0.03], ['ETH-USD', 'Ether', 'Crypto', 3050, 0.04], ['SOL-USD', 'Solana', 'Crypto', 138, 0.05], ['XRP-USD', 'XRP', 'Crypto', 2.18, 0.05], ['BNB-USD', 'BNB', 'Crypto', 880, 0.035], ['DOGE-USD', 'Dogecoin', 'Crypto', 0.152, 0.06], ['ADA-USD', 'Cardano', 'Crypto', 0.43, 0.055],
   ['^VIX', 'VIX (S&P 500 30-day)', 'Volatility', 16.8, 0.06], ['^VIX9D', 'VIX 9-day', 'Volatility', 15.2, 0.08], ['^VIX3M', 'VIX 3-month', 'Volatility', 18.9, 0.04], ['^VVIX', 'VVIX (vol of VIX)', 'Volatility', 92, 0.04], ['^VXN', 'Nasdaq 100 volatility', 'Volatility', 21.5, 0.05], ['^MOVE', 'MOVE (bond volatility)', 'Volatility', 78, 0.03],
 ];
 export const OTHER = [
   ['XLK', 285, 0.016], ['SMH', 330, 0.022], ['XLC', 115, 0.013], ['XLY', 235, 0.014], ['XLF', 53, 0.012], ['XLI', 152, 0.011], ['XLB', 90, 0.012], ['XLE', 88, 0.015], ['XLV', 150, 0.009], ['XLP', 79, 0.007], ['XLU', 85, 0.009], ['XLRE', 41, 0.011],
-  ['SPY', 683, 0.011], ['QQQ', 615, 0.014], ['IWM', 245, 0.016], ['RSP', 190, 0.01], ['MTUM', 240, 0.013], ['QUAL', 190, 0.01], ['VLUE', 125, 0.011], ['USMV', 95, 0.007], ['SPHB', 110, 0.019], ['SPLV', 72, 0.006], ['EEM', 54, 0.012], ['HYG', 80.5, 0.003], ['LQD', 110, 0.004], ['IEF', 96, 0.004], ['TLT', 89, 0.009], ['GLD', 404, 0.011],
+  ['SPY', 683, 0.011], ['QQQ', 615, 0.014], ['IWM', 245, 0.016], ['RSP', 190, 0.01], ['MTUM', 240, 0.013], ['QUAL', 190, 0.01], ['VLUE', 125, 0.011], ['USMV', 95, 0.007], ['SPHB', 110, 0.019], ['SPLV', 72, 0.006], ['EEM', 54, 0.012], ['HYG', 80.5, 0.003], ['LQD', 110, 0.004], ['IEF', 96, 0.004], ['TLT', 89, 0.009], ['GLD', 404, 0.011], ['SHY', 82.8, 0.001], ['TIP', 110, 0.003], ['EMB', 95, 0.005], ['SLV', 48, 0.02], ['USO', 72, 0.02], ['DBC', 22.5, 0.011], ['KRE', 60, 0.018], ['XHB', 105, 0.017], ['ITA', 200, 0.012], ['IBB', 160, 0.014], ['VNQ', 89, 0.011], ['ARKK', 78, 0.025], ['EWJ', 80, 0.01], ['FXI', 39, 0.017], ['INDA', 53, 0.009], ['EWZ', 31, 0.015], ['EWG', 42, 0.011], ['EWU', 42, 0.009], ['EWY', 85, 0.017], ['EWT', 62, 0.015], ['EWW', 64, 0.012], ['EWA', 26, 0.01],
   ['^CNXIT', 37200, 0.014], ['NIFTY_FIN_SERVICE.NS', 27800, 0.011], ['^CNXPSUBANK', 8100, 0.016], ['^CNXAUTO', 27400, 0.012], ['^CNXPHARMA', 22900, 0.01], ['^CNXFMCG', 56100, 0.008], ['^CNXMETAL', 10300, 0.016],
   ['^CNXENERGY', 35800, 0.012], ['^CNXREALTY', 920, 0.02], ['^CNXINFRA', 9400, 0.01], ['^CNXMEDIA', 1530, 0.016],
 ];
-const ONAME = { XLK: 'Technology (XLK)', SMH: 'Semiconductors (SMH)', XLC: 'Communication (XLC)', XLY: 'Consumer discretionary (XLY)', XLF: 'Financials (XLF)', XLI: 'Industrials (XLI)', XLB: 'Materials (XLB)', XLE: 'Energy (XLE)', XLV: 'Healthcare (XLV)', XLP: 'Consumer staples (XLP)', XLU: 'Utilities (XLU)', XLRE: 'Real estate (XLRE)', SPY: 'S&P 500 ETF (SPY)', QQQ: 'Nasdaq 100 ETF (QQQ)', IWM: 'Small caps (IWM)', RSP: 'Equal weight S&P', MTUM: 'Momentum', QUAL: 'Quality', VLUE: 'Value', USMV: 'Low volatility', SPHB: 'High beta', SPLV: 'Low vol (SPLV)', EEM: 'Emerging markets', HYG: 'High-yield bonds', LQD: 'Investment-grade bonds', IEF: '7–10y Treasuries', TLT: 'Long Treasuries (TLT)', GLD: 'Gold ETF (GLD)', 'NIFTY_FIN_SERVICE.NS': 'NIFTY Financial Services', '^CNXPSUBANK': 'NIFTY PSU Bank', '^CNXAUTO': 'NIFTY Auto', '^CNXPHARMA': 'NIFTY Pharma', '^CNXFMCG': 'NIFTY FMCG', '^CNXMETAL': 'NIFTY Metal', '^CNXENERGY': 'NIFTY Energy', '^CNXREALTY': 'NIFTY Realty', '^CNXINFRA': 'NIFTY Infrastructure', '^CNXMEDIA': 'NIFTY Media' };
+const ONAME = { XLK: 'Technology (XLK)', SMH: 'Semiconductors (SMH)', XLC: 'Communication (XLC)', XLY: 'Consumer discretionary (XLY)', XLF: 'Financials (XLF)', XLI: 'Industrials (XLI)', XLB: 'Materials (XLB)', XLE: 'Energy (XLE)', XLV: 'Healthcare (XLV)', XLP: 'Consumer staples (XLP)', XLU: 'Utilities (XLU)', XLRE: 'Real estate (XLRE)', SPY: 'S&P 500 ETF (SPY)', QQQ: 'Nasdaq 100 ETF (QQQ)', IWM: 'Small caps (IWM)', RSP: 'Equal weight S&P', MTUM: 'Momentum', QUAL: 'Quality', VLUE: 'Value', USMV: 'Low volatility', SPHB: 'High beta', SPLV: 'Low vol (SPLV)', EEM: 'Emerging markets', HYG: 'High-yield bonds', LQD: 'Investment-grade bonds', IEF: '7–10y Treasuries', TLT: 'Long Treasuries (TLT)', GLD: 'Gold ETF (GLD)', SHY: '1-3y Treasuries', TIP: 'Inflation-linked Treasuries', EMB: 'EM dollar bonds', SLV: 'Silver ETF', USO: 'Oil ETF', DBC: 'Commodities ETF', KRE: 'Regional banks', XHB: 'Homebuilders', ITA: 'Aerospace & defence', IBB: 'Biotech', VNQ: 'Real estate (REITs)', ARKK: 'Innovation (ARK)', EWJ: 'Japan ETF', FXI: 'China large caps ETF', INDA: 'India ETF', EWZ: 'Brazil ETF', EWG: 'Germany ETF', EWU: 'UK ETF', EWY: 'South Korea ETF', EWT: 'Taiwan ETF', EWW: 'Mexico ETF', EWA: 'Australia ETF', 'NIFTY_FIN_SERVICE.NS': 'NIFTY Financial Services', '^CNXPSUBANK': 'NIFTY PSU Bank', '^CNXAUTO': 'NIFTY Auto', '^CNXPHARMA': 'NIFTY Pharma', '^CNXFMCG': 'NIFTY FMCG', '^CNXMETAL': 'NIFTY Metal', '^CNXENERGY': 'NIFTY Energy', '^CNXREALTY': 'NIFTY Realty', '^CNXINFRA': 'NIFTY Infrastructure', '^CNXMEDIA': 'NIFTY Media' };
 // constituents: made-up prices (US$ 20–900, ₹ 150–9,000) with a volatility by sector
 const VOL = { Technology: 0.022, Communication: 0.019, 'Consumer discretionary': 0.02, Energy: 0.017, Financials: 0.015, Healthcare: 0.014, Industrials: 0.015, Materials: 0.016, 'Real estate': 0.015, Utilities: 0.011, 'Consumer staples': 0.01, IT: 0.017, Auto: 0.018, 'Metals & mining': 0.022, FMCG: 0.011, Pharma: 0.014, Power: 0.016, Telecom: 0.014, 'Capital goods': 0.018, Consumer: 0.018 };
 const STOCKS = [...US_STOCKS.map(([s, n, sec]) => [s, { n, g: 'US stocks', sec, p: 20 + (hash(s) % 880), v: VOL[sec] || 0.018 }]), ...IN_STOCKS.map(([s, n, sec]) => [s, { n, g: 'India stocks', sec, p: 150 + (hash(s) % 8850), v: VOL[sec] || 0.018 }])];
@@ -211,16 +211,23 @@ export function sampleCot(now = Date.now()) {
 
 // ── breadth ──
 export function sampleBreadth(basket = 'us', now = Date.now()) {
-  const R = rng(hash(basket)), n = basket === 'in' ? 50 : 100, out = [];
+  const list = (basket === 'in' ? IN_STOCKS : US_STOCKS).map((x) => x[0]);
+  const R = rng(hash(basket)), n = list.length, out = [];
   let ad = 0, p50 = 60, p200 = 65, e19 = 0, e39 = 0, sum = 0;
+  const pickN = (k) => { const pool = [...list], o = []; for (let j = 0; j < k && pool.length; j++) o.push(pool.splice(Math.floor(R.u() * pool.length), 1)[0]); return o; };
   for (let i = 260; i > 0; i--) {
     const t = now - i * 1.4 * DAY; if ([0, 6].includes(new Date(t).getUTCDay())) continue;
     const mood = Math.sin(i / 25) * 0.25 + R.n() * 0.25, adv = Math.round(n * (0.5 + mood * 0.6)), dec = n - adv;
     ad += adv - dec; p50 = Math.max(5, Math.min(95, p50 + mood * 6 - (p50 - 55) * 0.04)); p200 = Math.max(10, Math.min(92, p200 + mood * 1.5 - (p200 - 60) * 0.01));
     const rana = ((adv - dec) / n) * 1000; e19 = e19 + (rana - e19) * 0.1; e39 = e39 + (rana - e39) * 0.05; sum += e19 - e39;
-    out.push({ d: ymd(t), n, adv, dec, net: adv - dec, adLine: ad, pct50: p50, pct200: p200, nh: Math.max(0, Math.round(mood * 12 + 4 + R.n() * 2)), nl: Math.max(0, Math.round(-mood * 10 + 2 + R.n() * 2)), mco: e19 - e39, mcs: sum });
+    const nh = Math.max(0, Math.round((mood * 12 + 4 + R.n() * 2) * n / 100)), nl = Math.max(0, Math.round((-mood * 10 + 2 + R.n() * 2) * n / 100));
+    const hiS = pickN(nh), loS = pickN(nl).filter((x) => !hiS.includes(x));
+    out.push({ d: ymd(t), n, adv, dec, net: adv - dec, adLine: ad, pct50: p50, pct200: p200, nh: hiS.length, nl: loS.length, hiS, loS, mco: e19 - e39, mcs: sum });
   }
-  return { basket, used: n, total: n, history: out, failed: [], cachedAt: now, demo: true };
+  const lastDay = out.at(-1);
+  const qmap = new Map(sampleQuotes(now).map((q) => [q.s, q]));
+  const latest = list.map((s) => { const q = qmap.get(s) || { p: null, chp: null }; const offHi = -Math.abs(R.n() * 12), offLo = Math.abs(R.n() * 25) + 2; return { s, d: lastDay.d, c: q.p, chp: q.chp, a50: R.u() < p50 / 100, a200: R.u() < p200 / 100, offHi: lastDay.hiS.includes(s) ? 0 : offHi, offLo: lastDay.loS.includes(s) ? 0 : offLo, nh: lastDay.hiS.includes(s), nl: lastDay.loS.includes(s) }; });
+  return { basket, used: n, total: n, history: out, latest, failed: [], cachedAt: now, demo: true };
 }
 
 // ── one instrument ──
@@ -265,19 +272,53 @@ export function sampleCalendar(now = Date.now()) {
 // ── bars at any interval (15m, 1h, daily, weekly), ending at the sample price ──
 export function sampleBars(symbol, interval = '1d', now = Date.now()) {
   const sym = String(symbol || '').toUpperCase(), b = levelFor(sym);
+  if (interval === '4h') { // same rule as the server: blocks of four hourly bars per day
+    const h = sampleBars(sym, '1h', now).bars, out = []; let day = null, k = 0, cur = null;
+    for (const x of h) { const d = Math.floor(x[0] / 864e5); if (d !== day) { day = d; k = 0; } if (k % 4 === 0) { cur = [...x]; out.push(cur); } else { cur[2] = Math.max(cur[2], x[2]); cur[3] = Math.min(cur[3], x[3]); cur[4] = x[4]; cur[5] += x[5]; } k++; }
+    return { symbol: sym, interval, bars: out, meta: { symbol: sym }, demo: true };
+  }
   if (interval === '1d') return { symbol: sym, interval, bars: sampleEquity(sym, now).bars.slice(-1260), meta: { symbol: sym }, demo: true };
   if (interval === '1wk') {
     const daily = sampleCloses(sym, 20, now), out = [];
     for (let i = 0; i < daily.length; i += 5) { const w = daily.slice(i, i + 5).map((x) => x[1]), o = i ? daily[i - 1][1] : w[0]; out.push([daily[i][0], o, Math.max(o, ...w) * 1.004, Math.min(o, ...w) * 0.996, w.at(-1), Math.round(1e7 * (0.6 + (hash(sym + i) % 100) / 100))]); }
     return { symbol: sym, interval, bars: out, meta: { symbol: sym }, demo: true };
   }
-  const step = interval === '15m' ? 15 * 60e3 : 3600e3, n = interval === '15m' ? 26 * 5 : 7 * 63, R = rng(hash(sym + interval)), vol = b.v * (interval === '15m' ? 0.18 : 0.36);
+  const step = interval === '15m' ? 15 * 60e3 : 3600e3, n = interval === '15m' ? 26 * 5 : 7 * 126, R = rng(hash(sym + interval)), vol = b.v * (interval === '15m' ? 0.18 : 0.36);
   const times = []; let t = Math.floor(now / step) * step;
-  while (times.length < n) { const d = new Date(t), h = d.getUTCHours(); if (![0, 6].includes(d.getUTCDay()) && h >= 13 && h < 20) times.unshift(t); t -= step; }
+  const allDay = /=X$|=F$/.test(sym), crypto = /-USD$/.test(sym); // currencies and futures trade round the clock on weekdays, crypto every day
+  while (times.length < n) { const d = new Date(t), h = d.getUTCHours(); if (crypto || (![0, 6].includes(d.getUTCDay()) && (allDay || (h >= 13 && h < 20)))) times.unshift(t); t -= step; }
   const rets = times.map(() => R.n() * vol); let cum = 0; const lv = rets.map((x) => (cum += x));
   const out = times.map((tt, i) => { const c = b.p * Math.exp(lv[i] - cum), o = i ? b.p * Math.exp(lv[i - 1] - cum) : c / (1 + rets[0]), sw = Math.abs(c - o) + c * vol * 0.6 * Math.abs(R.n()); return [tt, +o.toFixed(4), +(Math.max(o, c) + sw * 0.4).toFixed(4), +(Math.min(o, c) - sw * 0.4).toFixed(4), +c.toFixed(4), Math.round(2e5 * (0.5 + R.u()) * (1 + (i % (interval === '15m' ? 26 : 7) === 0 ? 2 : 0)))]; });
   return { symbol: sym, interval, bars: out, meta: { symbol: sym }, demo: true };
 }
 export function sampleUniverse() {
   return { world: WORLD.map(([s, n, g]) => [s, n, g]), us: US_STOCKS, in: IN_STOCKS };
+}
+
+// ── currency strength (same method as the server) and symbol search, for the preview ──
+const FXP = [['EUR', 'EURUSD=X', true], ['GBP', 'GBPUSD=X', true], ['AUD', 'AUDUSD=X', true], ['NZD', 'NZDUSD=X', true], ['JPY', 'USDJPY=X', false], ['CHF', 'USDCHF=X', false], ['CAD', 'USDCAD=X', false]];
+export function sampleFxStrength(win = '1d', now = Date.now()) {
+  const tf = win === '1d' || win === '5d' ? '15m' : '1h';
+  const pairs = Object.fromEntries(FXP.map(([, s]) => [s, sampleBars(s, tf, now).bars]));
+  const lastT = Math.max(...Object.values(pairs).map((b) => b.at(-1)[0]));
+  const from = lastT - ({ '1d': 1, '5d': 5, '1mo': 30, '3mo': 91 }[win] || 1) * 864e5;
+  if (win === '1d') { // keep the preview consistent with today's quotes: start at the previous close, end at the last price
+    const qs = new Map(sampleQuotes(now).map((q) => [q.s, q]));
+    for (const [, sym] of FXP) {
+      const q = qs.get(sym), b = pairs[sym].filter((x) => x[0] >= from); if (!q || b.length < 2) continue;
+      const r0 = Math.log(b[0][4]), rT = Math.log(b.at(-1)[4]), a = Math.log(q.pc) - r0, z = Math.log(q.p) - rT, t0 = b[0][0], tT = b.at(-1)[0];
+      pairs[sym] = pairs[sym].map((x) => { if (x[0] < from) return x; const k = Math.exp(a + (z - a) * ((x[0] - t0) / (tT - t0 || 1))); return [x[0], x[1] * k, x[2] * k, x[3] * k, x[4] * k, x[5]]; });
+    }
+  }
+  const times = [...new Set(Object.values(pairs).flatMap((b) => b.filter((x) => x[0] >= from).map((x) => x[0])))].sort((a, b) => a - b);
+  const units = { USD: times.map(() => 1) };
+  for (const [c, s, inv] of FXP) { const m = new Map(pairs[s].map((b) => [b[0], b[4]])); let last = null; units[c] = times.map((t) => { if (m.has(t)) last = m.get(t); return last == null ? null : inv ? 1 / last : last; }); }
+  const cs = Object.keys(units), first = Object.fromEntries(cs.map((c) => [c, units[c].find((v) => v != null)]));
+  const series = Object.fromEntries(cs.map((c) => [c, times.map((_, i) => { const xs = cs.filter((x) => x !== c && units[x][i] != null && units[c][i] != null).map((x) => ((units[x][i] / units[c][i]) / (first[x] / first[c]) - 1) * 100); return xs.length ? +(xs.reduce((a, v) => a + v, 0) / xs.length).toFixed(4) : null; })]));
+  return { window: win, interval: tf, from, t: times, series, last: Object.fromEntries(cs.map((c) => [c, series[c].filter((v) => v != null).at(-1)])), missing: [], demo: true };
+}
+export function sampleSearch(q) {
+  const t = String(q || '').trim().toLowerCase(); if (!t) return { results: [] };
+  const all = [...BASE.entries()].map(([s, b]) => ({ s, n: b.n, ex: b.g || '', type: b.sec ? 'Stock' : /=X$/.test(s) ? 'Currency' : /=F$/.test(s) ? 'Futures' : /-USD$/.test(s) ? 'Crypto' : /^\^/.test(s) ? 'Index' : 'ETF' }));
+  return { results: all.filter((x) => x.s.toLowerCase().includes(t) || x.n.toLowerCase().includes(t)).sort((a, b) => (a.s.toLowerCase().startsWith(t) ? -1 : 0) - (b.s.toLowerCase().startsWith(t) ? -1 : 0)).slice(0, 12) };
 }

@@ -8,6 +8,7 @@ import { summary, cumulative, groupBy, real } from '../lib/stats.js';
 import { weekWorst } from '../lib/coach.js';
 import { cls } from '../lib/format.js';
 import Board from '../components/Board.jsx';
+import { RoleTag } from './Access.jsx';
 
 const money = (n, d = 0) => (n == null || !Number.isFinite(n) ? '—' : `${n < 0 ? '-' : n > 0 ? '+' : ''}$${Math.abs(n).toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: d })}`);
 const pct = (n) => (Number.isFinite(n) ? `${n.toFixed(0)}%` : '—');
@@ -48,7 +49,7 @@ function TraderList() {
       {err && <p className="neg">{err}</p>}
       {users && (
         <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', marginTop: 16 }}>
-          {[['Traders', users.length], ['Admins', users.filter((u) => u.role === 'admin').length], [`${mode === 'live' ? 'Live' : 'Paper'} trades logged`, total.trades.toLocaleString('en-US')], ['Combined P&L', money(total.pnl)]].map(([l, v]) => (
+          {[['Traders', users.length], ['Admins', users.filter((u) => u.role === 'admin' || u.role === 'superadmin').length], [`${mode === 'live' ? 'Live' : 'Paper'} trades logged`, total.trades.toLocaleString('en-US')], ['Combined P&L', money(total.pnl)]].map(([l, v]) => (
             <Reveal key={l} className="card stat" style={{ padding: 16 }}><div className="label">{l}</div><div className="val" style={{ fontSize: 24, marginTop: 10 }}>{v}</div></Reveal>
           ))}
         </div>
@@ -83,12 +84,8 @@ function TraderList() {
   );
 }
 
-const RoleTag = ({ role }) => (role === 'admin'
-  ? <span className="tag" style={{ color: 'var(--blue)' }}><ShieldCheck size={12} /> Admin</span>
-  : <span className="tag"><UserIcon size={12} /> User</span>);
-
 function TraderDetail({ id }) {
-  const { api, notify } = useApp();
+  const { api, notify, isSuper } = useApp();
   const nav = useNavigate();
   const [d, setD] = useState(null);
   const [err, setErr] = useState('');
@@ -113,11 +110,6 @@ function TraderDetail({ id }) {
   const accName = useMemo(() => new Map((d?.accounts || []).map((a) => [a.id, a.name])), [d]);
   const shown = trades.filter((t) => !q || `${t.symbol} ${t.playbook || ''} ${t.notes || ''} ${(t.emotionsNeg || []).join(' ')} ${(t.emotionsPos || []).join(' ')}`.toLowerCase().includes(q.toLowerCase()));
 
-  const setRole = async (role) => {
-    try { await api.admin.setRole(id, role); notify(`${d.user.displayName} is now ${role === 'admin' ? 'an admin' : 'a user'}`); load(); }
-    catch (e) { notify(e.message); }
-  };
-
   if (err) return <div className="page"><button className="btn sm" onClick={() => nav('/traders')}><ArrowLeft size={14} /> All traders</button><p className="neg">{err}</p></div>;
   if (!d) return <div className="page"><p className="muted">Loading…</p></div>;
   const u = d.user;
@@ -131,9 +123,7 @@ function TraderDetail({ id }) {
         </div>
         <div className="row" style={{ gap: 10 }}>
           <Seg options={[{ value: 'live', label: 'Live money' }, { value: 'paper', label: 'Paper money' }]} value={mode} onChange={setMode} />
-          {u.role === 'admin'
-            ? <button className="btn sm" onClick={() => setRole('user')}>Make user</button>
-            : <button className="btn sm primary" onClick={() => setRole('admin')}><ShieldCheck size={14} /> Make admin</button>}
+          {isSuper && u.role !== 'superadmin' && <button className="btn sm" onClick={() => nav('/access')}><ShieldCheck size={14} /> Access and role</button>}
         </div>
       </div>
 

@@ -16,7 +16,7 @@ const kInr = (v) => (Math.abs(v) >= 1e5 ? `₹${(v / 1e5).toFixed(1)}L` : Math.a
 
 /** Admin only: monthly expenses, income, EMIs and eval spend in one place (₹) */
 export default function Money() {
-  const { api, notify, settings, updateUser } = useApp();
+  const { api, notify, settings, updateUser, can } = useApp();
   const fin = settings.finance || {};
   const usdInr = fin.usdInr || 94.4;
   const budget = fin.budget || null;
@@ -29,7 +29,7 @@ export default function Money() {
   const [q, setQ] = useState('');
   const [kind, setKind] = useState('all');
   const [dl, setDl] = useState(false);
-  const load = () => Promise.all([api.personal.list('money/entries'), api.personal.list('money/emis'), api.personal.list('props/purchases')])
+  const load = () => Promise.all([api.personal.list('money/entries'), api.personal.list('money/emis'), (can('payouts') ? api.personal.list('props/purchases') : Promise.resolve({ items: [] }))]) // prop-firm fees need the Payouts section
     .then(([a, b, c]) => { setEntries(a.items); setEmis(b.items); setBuys(c.items); }).catch((e) => notify(e.message));
   useEffect(() => { load(); }, []); // eslint-disable-line
 

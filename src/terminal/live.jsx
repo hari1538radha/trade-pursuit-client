@@ -42,18 +42,23 @@ export function TerminalProvider({ children }) {
     return close;
   }, [api]);
 
-  /** Load a dataset once and share it between modules (refreshed after `ttl` ms) */
+  /** Load a dataset once and share it between modules (refreshed after `ttl` ms). A failed refresh keeps the last good data. */
   const load = useCallback((key, fn, ttl = 10 * 60e3) => {
     const hit = cache.current.get(key);
     if (hit && (hit.promise || Date.now() - hit.at < ttl)) return hit.promise || Promise.resolve(hit.data);
-    const promise = fn().then((data) => { cache.current.set(key, { at: Date.now(), data }); return data; }, (e) => { cache.current.delete(key); throw e; });
+    const promise = fn().then((data) => { cache.current.set(key, { at: Date.now(), data }); return data; }, (e) => {
+      if (hit?.data !== undefined) cache.current.set(key, { at: hit.at, data: hit.data, failedAt: Date.now() }); else cache.current.delete(key);
+      throw e;
+    });
     cache.current.set(key, { ...hit, promise });
     return promise;
   }, []);
   const peek = useCallback((key) => cache.current.get(key)?.data, []);
+  const ageOf = useCallback((key) => { const h = cache.current.get(key); return h?.at ? Date.now() - h.at : Infinity; }, []);
+  const atOf = useCallback((key) => cache.current.get(key)?.at || null, []);
   const drop = useCallback((key) => cache.current.delete(key), []);
 
-  const value = useMemo(() => ({ quotes: quotes.current, version, news, conn, status, lastEvent, load, peek, drop, api, demo: !!api.demo, go, drawer, openChart, openSeries, closeDrawer }), [version, news, conn, status, lastEvent, load, peek, drop, api, go, drawer, openChart, openSeries, closeDrawer]);
+  const value = useMemo(() => ({ quotes: quotes.current, version, news, conn, status, lastEvent, load, peek, drop, ageOf, atOf, api, demo: !!api.demo, go, drawer, openChart, openSeries, closeDrawer }), [version, news, conn, status, lastEvent, load, peek, drop, ageOf, atOf, api, go, drawer, openChart, openSeries, closeDrawer]);
   return <Ctx.Provider value={value}><Clock.Provider value={now}>{children}</Clock.Provider></Ctx.Provider>;
 }
 
@@ -61,16 +66,31 @@ export const useTerminal = () => useContext(Ctx);
 export const useNow = () => useContext(Clock);
 export const useQuote = (s) => { const t = useTerminal(); return t.quotes.get(s); };
 
-/** Lazy dataset with loading / error state, shared through the provider cache */
-export function useDataset(key, fn, { ttl, deps = [] } = {}) {
+/**
+ * Lazy dataset with loading / error state, shared through the provider cache.
+ * While the screen is open it refreshes itself whenever the data is older than `ttl`
+ * (checked every 30 s and when you come back to the tab), so no manual reload is needed.
+ */
+export function useDataset(key, fn, { ttl = 10 * 60e3, deps = [], refresh = true } = {}) {
   const t = useTerminal();
-  const [state, setState] = useState(() => ({ data: key ? t.peek(key) : null, error: null, loading: key ? !t.peek(key) : false }));
-  const reload = useCallback((force = false) => {
+  const [state, setState] = useState(() => ({ data: key ? t.peek(key) : null, error: null, loading: key ? !t.peek(key) : false, refreshing: false, at: key ? t.atOf(key) : null }));
+  const fnRef = useRef(fn); fnRef.current = fn;
+  const reload = useCallback((force = false, quiet = false) => {
     if (!key) return;
     if (force) t.drop(key);
-    setState((s) => ({ ...s, loading: true, error: null }));
-    t.load(key, fn, ttl).then((data) => setState({ data, error: null, loading: false }), (e) => setState((s) => ({ ...s, error: e.message, loading: false })));
+    setState((s) => (quiet && s.data ? { ...s, refreshing: true } : { ...s, loading: true, error: null }));
+    t.load(key, () => fnRef.current(), ttl).then(
+      (data) => setState({ data, error: null, loading: false, refreshing: false, at: t.atOf(key) }),
+      (e) => setState((s) => ({ ...s, error: e.message, loading: false, refreshing: false })),
+    );
   }, [key, ...deps]); // eslint-disable-line
   useEffect(() => { reload(); }, [reload]);
+  useEffect(() => {
+    if (!key || !refresh || !ttl) return undefined;
+    const tick = () => { if (!document.hidden && t.ageOf(key) >= ttl) reload(false, true); };
+    const id = setInterval(tick, Math.min(30e3, ttl));
+    document.addEventListener('visibilitychange', tick);
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', tick); };
+  }, [key, ttl, refresh, reload]); // eslint-disable-line
   return { ...state, reload };
 }
