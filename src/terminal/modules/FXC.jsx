@@ -1,53 +1,10 @@
 import { useMemo, useState } from 'react';
-import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, ReferenceLine } from 'recharts';
-import { useTerminal, useDataset } from '../live.jsx';
-import { Panel, Info, Chg, cx, fmt, heat, heatText, Loading, Err, Fresh } from '../ui.jsx';
+import { useTerminal } from '../live.jsx';
+import { Panel, Info, Chg, cx, fmt, heat, heatText } from '../ui.jsx';
+import { StrengthMeter } from '../strength.jsx';
 
 // [currency, Yahoo pair, true if the pair is quoted as USD per unit (EUR/USD style)]
 const CCY = [['USD', null], ['EUR', 'EURUSD=X', true], ['JPY', 'USDJPY=X'], ['GBP', 'GBPUSD=X', true], ['CHF', 'USDCHF=X'], ['AUD', 'AUDUSD=X', true], ['CAD', 'USDCAD=X'], ['NZD', 'NZDUSD=X', true], ['CNY', 'USDCNY=X'], ['INR', 'USDINR=X'], ['KRW', 'USDKRW=X'], ['SGD', 'USDSGD=X'], ['MXN', 'USDMXN=X'], ['BRL', 'USDBRL=X'], ['ZAR', 'USDZAR=X']];
-export const CCY_COL = { USD: '#f59e0b', EUR: '#ef4444', JPY: '#38bdf8', GBP: '#22c55e', AUD: '#2563eb', CHF: '#a16207', CAD: '#a855f7', NZD: '#ec4899' };
-const WINS = [['1d', 'TODAY', '15-min bars since the 17:00 New York roll'], ['5d', '5 DAYS', '15-min bars'], ['1mo', '1 MONTH', 'hourly bars'], ['3mo', '3 MONTHS', 'hourly bars']];
-
-/** Intraday strength of the eight majors against each other, like a currency-strength meter */
-function StrengthChart() {
-  const { api } = useTerminal();
-  const [win, setWin] = useState('1d');
-  const [off, setOff] = useState([]);
-  const [hl, setHl] = useState(null);
-  const D = useDataset(`fxs:${win}`, () => api.terminal.fxstrength(win), { ttl: win === '1d' || win === '5d' ? 60e3 : 5 * 60e3, deps: [win] });
-  const ccys = Object.keys(D.data?.series || {});
-  const rows = useMemo(() => (D.data ? D.data.t.map((t, i) => Object.fromEntries([['t', t], ...ccys.map((c) => [c, D.data.series[c][i]])])) : []), [D.data]); // eslint-disable-line
-  const rank = ccys.map((c) => [c, D.data.last[c]]).filter(([, v]) => v != null).sort((a, b) => b[1] - a[1]);
-  const span = D.data ? D.data.t.at(-1) - D.data.t[0] : 0;
-  const tf = (t) => new Date(t).toLocaleString('en-GB', span > 2 * 864e5 ? { day: 'numeric', month: 'short' } : { hour: '2-digit', minute: '2-digit' });
-  const best = rank[0], worst = rank.at(-1);
-  return (
-    <Panel className="c12" title="Currency strength · each currency against the other seven" info="strength" right={<span className="t-row"><div className="t-seg">{WINS.map(([k, l]) => <button key={k} className={cx(win === k && 'on')} onClick={() => setWin(k)}>{l}</button>)}</div><Fresh at={D.at} refreshing={D.refreshing} onRefresh={() => D.reload(true)} /></span>}>
-      {D.loading && !D.data ? <Loading what="currency strength" /> : D.error && !D.data ? <Err msg={D.error} retry={() => D.reload(true)} /> : D.data && (
-        <div className="t-fxs">
-          <div style={{ height: 340, minWidth: 0 }}>
-            <ResponsiveContainer><LineChart data={rows} margin={{ left: 0, right: 8, top: 6, bottom: 0 }}>
-              <CartesianGrid stroke="var(--t-grid)" /><XAxis dataKey="t" type="number" domain={['dataMin', 'dataMax']} scale="time" tickFormatter={tf} tick={{ fontSize: 10.5, fill: 'var(--muted)' }} minTickGap={40} />
-              <YAxis tick={{ fontSize: 10.5, fill: 'var(--muted)' }} width={44} tickFormatter={(v) => `${v > 0 ? '+' : ''}${v.toFixed(2)}`} />
-              <ReferenceLine y={0} stroke="var(--dim)" />
-              <Tooltip contentStyle={{ background: 'var(--t-tip)', border: '1px solid var(--line2)', borderRadius: 8, fontSize: 12 }} labelFormatter={(t) => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} formatter={(v, k) => [`${v > 0 ? '+' : ''}${v?.toFixed(3)}%`, k]} itemSorter={(x) => -x.value} />
-              {ccys.filter((c) => !off.includes(c)).map((c) => <Line key={c} dataKey={c} dot={false} stroke={CCY_COL[c]} strokeWidth={hl === c ? 3 : hl ? 1 : 1.7} strokeOpacity={hl && hl !== c ? 0.35 : 1} isAnimationActive animationDuration={700} connectNulls />)}
-            </LineChart></ResponsiveContainer>
-          </div>
-          <div className="t-fxs-side">
-            <div className="t-pt">Now, strongest first</div>
-            {rank.map(([c, v], i) => <div key={c} className={cx('t-fxs-row', off.includes(c) && 'off')} onMouseEnter={() => setHl(c)} onMouseLeave={() => setHl(null)} onClick={() => setOff((o) => (o.includes(c) ? o.filter((x) => x !== c) : [...o, c]))} title="Click to hide or show">
-              <i style={{ background: CCY_COL[c] }} /><b>{c}</b><span className="t-dim">#{i + 1}</span><Chg v={v} dp={3} />
-            </div>)}
-            {best && worst && <div className="t-note">Strongest pairing right now: <b>{best[0]}/{worst[0]}</b> (long {best[0]}, short {worst[0]}), {(best[1] - worst[1]).toFixed(2)}% apart since the start of the window.</div>}
-          </div>
-        </div>
-      )}
-      <div className="t-note">{WINS.find((x) => x[0] === win)[2]}. Each line is the average % change of that currency against the seven others since the start of the window, worked out from the seven US-dollar pairs (EUR, GBP, AUD, NZD, JPY, CHF, CAD). Hover a currency to highlight it, click to hide it. Free data can be delayed.</div>
-    </Panel>
-  );
-}
-
 const FLAG = { USD: 'US dollar', EUR: 'Euro', JPY: 'Japanese yen', GBP: 'British pound', CHF: 'Swiss franc', AUD: 'Australian dollar', CAD: 'Canadian dollar', NZD: 'New Zealand dollar', CNY: 'Chinese yuan', INR: 'Indian rupee', KRW: 'Korean won', SGD: 'Singapore dollar', MXN: 'Mexican peso', BRL: 'Brazilian real', ZAR: 'South African rand' };
 
 export default function FXC() {
@@ -75,7 +32,7 @@ export default function FXC() {
     <>
       <div className="t-title"><h1>FXC · Currency strength</h1><p>Which currencies are strong and weak right now, how that built up through the day, and every cross rate worked out live from the US-dollar pairs.</p><Info k="strength" /></div>
       <div className="t-grid">
-        <StrengthChart />
+        <StrengthMeter />
         <Panel className="c4" title={`Strength across ${list.length} currencies today`} info="strength" right={<div className="t-seg"><button className={cx(set === 'all' && 'on')} onClick={() => setSet('all')}>ALL 15</button><button className={cx(set === 'g10' && 'on')} onClick={() => setSet('g10')}>MAJORS</button></div>}>
           {strength.map((s, i) => (
             <div key={s.c} className="t-mover" style={{ animation: `tin .35s ${i * 0.03}s both`, cursor: 'default' }}>

@@ -285,8 +285,9 @@ export function sampleBars(symbol, interval = '1d', now = Date.now()) {
   }
   const step = interval === '15m' ? 15 * 60e3 : 3600e3, n = interval === '15m' ? 26 * 5 : 7 * 126, R = rng(hash(sym + interval)), vol = b.v * (interval === '15m' ? 0.18 : 0.36);
   const times = []; let t = Math.floor(now / step) * step;
-  const allDay = /=X$|=F$/.test(sym), crypto = /-USD$/.test(sym); // currencies and futures trade round the clock on weekdays, crypto every day
-  while (times.length < n) { const d = new Date(t), h = d.getUTCHours(); if (crypto || (![0, 6].includes(d.getUTCDay()) && (allDay || (h >= 13 && h < 20)))) times.unshift(t); t -= step; }
+  const allDay = /=X$|=F$/.test(sym), crypto = /-USD$/.test(sym); // currencies and futures: Sunday 22:00 to Friday 22:00 UTC; crypto every day
+  const fxOpen = (d) => { const w = d.getUTCDay(), h = d.getUTCHours(); return !(w === 6 || (w === 0 && h < 22) || (w === 5 && h >= 22)); };
+  while (times.length < n) { const d = new Date(t), h = d.getUTCHours(); if (crypto || (allDay ? fxOpen(d) : ![0, 6].includes(d.getUTCDay()) && h >= 13 && h < 20)) times.unshift(t); t -= step; }
   const rets = times.map(() => R.n() * vol); let cum = 0; const lv = rets.map((x) => (cum += x));
   const out = times.map((tt, i) => { const c = b.p * Math.exp(lv[i] - cum), o = i ? b.p * Math.exp(lv[i - 1] - cum) : c / (1 + rets[0]), sw = Math.abs(c - o) + c * vol * 0.6 * Math.abs(R.n()); return [tt, +o.toFixed(4), +(Math.max(o, c) + sw * 0.4).toFixed(4), +(Math.min(o, c) - sw * 0.4).toFixed(4), +c.toFixed(4), Math.round(2e5 * (0.5 + R.u()) * (1 + (i % (interval === '15m' ? 26 : 7) === 0 ? 2 : 0)))]; });
   return { symbol: sym, interval, bars: out, meta: { symbol: sym }, demo: true };
@@ -301,7 +302,8 @@ export function sampleFxStrength(win = '1d', now = Date.now()) {
   const tf = win === '1d' || win === '5d' ? '15m' : '1h';
   const pairs = Object.fromEntries(FXP.map(([, s]) => [s, sampleBars(s, tf, now).bars]));
   const lastT = Math.max(...Object.values(pairs).map((b) => b.at(-1)[0]));
-  const from = lastT - ({ '1d': 1, '5d': 5, '1mo': 30, '3mo': 91 }[win] || 1) * 864e5;
+  const nyRoll = (t) => { for (let k = 0; k < 48; k++) { const x = Math.floor(t / 3600e3) * 3600e3 - k * 3600e3; if (Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hour12: false }).format(new Date(x))) === 17) return x; } return t - 864e5; };
+  const from = win === '1d' ? nyRoll(lastT) : lastT - ({ '5d': 5, '1mo': 30, '3mo': 91 }[win] || 1) * 864e5;
   if (win === '1d') { // keep the preview consistent with today's quotes: start at the previous close, end at the last price
     const qs = new Map(sampleQuotes(now).map((q) => [q.s, q]));
     for (const [, sym] of FXP) {
@@ -310,12 +312,23 @@ export function sampleFxStrength(win = '1d', now = Date.now()) {
       pairs[sym] = pairs[sym].map((x) => { if (x[0] < from) return x; const k = Math.exp(a + (z - a) * ((x[0] - t0) / (tT - t0 || 1))); return [x[0], x[1] * k, x[2] * k, x[3] * k, x[4] * k, x[5]]; });
     }
   }
-  const times = [...new Set(Object.values(pairs).flatMap((b) => b.filter((x) => x[0] >= from).map((x) => x[0])))].sort((a, b) => a - b);
+  // same method as the server: running total of each bar's average log move against the other seven, in points
+  const inWin = [...new Set(Object.values(pairs).flatMap((x) => x.filter((y) => y[0] >= from).map((y) => y[0])))].sort((p, q) => p - q);
+  const times = [inWin[0] - 1, ...inWin];
   const units = { USD: times.map(() => 1) };
-  for (const [c, s, inv] of FXP) { const m = new Map(pairs[s].map((b) => [b[0], b[4]])); let last = null; units[c] = times.map((t) => { if (m.has(t)) last = m.get(t); return last == null ? null : inv ? 1 / last : last; }); }
-  const cs = Object.keys(units), first = Object.fromEntries(cs.map((c) => [c, units[c].find((v) => v != null)]));
-  const series = Object.fromEntries(cs.map((c) => [c, times.map((_, i) => { const xs = cs.filter((x) => x !== c && units[x][i] != null && units[c][i] != null).map((x) => ((units[x][i] / units[c][i]) / (first[x] / first[c]) - 1) * 100); return xs.length ? +(xs.reduce((a, v) => a + v, 0) / xs.length).toFixed(4) : null; })]));
-  return { window: win, interval: tf, from, t: times, series, last: Object.fromEntries(cs.map((c) => [c, series[c].filter((v) => v != null).at(-1)])), missing: [], demo: true };
+  for (const [c, s2, inv] of FXP) {
+    const bars = pairs[s2]; let k = 0, last = null;
+    units[c] = times.map((t, i) => { if (i === 0) { while (k < bars.length && bars[k][0] < inWin[0]) { last = bars[k][4]; k++; } } else while (k < bars.length && bars[k][0] <= t) { last = bars[k][4]; k++; } return last == null ? null : inv ? 1 / last : last; });
+    if (units[c][0] == null) units[c][0] = units[c].find((v) => v != null);
+  }
+  const cs = Object.keys(units), series = Object.fromEntries(cs.map((c) => [c, [0]]));
+  for (let i = 1; i < times.length; i++) for (const c of cs) {
+    const st = cs.filter((x) => x !== c && [units[x][i], units[x][i - 1], units[c][i], units[c][i - 1]].every((v) => v != null)).map((x) => Math.log((units[x][i] / units[c][i]) / (units[x][i - 1] / units[c][i - 1])) * 1e4);
+    series[c].push(+(series[c][i - 1] + (st.length ? st.reduce((p, v) => p + v, 0) / st.length : 0)).toFixed(3));
+  }
+  const bar = inWin[1] - inWin[0], plotT = [inWin[0], ...inWin.map((t) => Math.min(t + bar, Math.max(t, now)))];
+  const n = times.length - 1, h = plotT.findIndex((t) => t >= plotT[n] - 3600e3);
+  return { window: win, interval: tf, from, t: plotT, series, unit: 'pts', last: Object.fromEntries(cs.map((c) => [c, series[c][n]])), mom1h: Object.fromEntries(cs.map((c) => [c, +(series[c][n] - series[c][Math.max(0, h)]).toFixed(3)])), missing: [], demo: true };
 }
 export function sampleSearch(q) {
   const t = String(q || '').trim().toLowerCase(); if (!t) return { results: [] };
