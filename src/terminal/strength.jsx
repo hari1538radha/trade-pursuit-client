@@ -28,11 +28,46 @@ function sessionBands(t0, t1) {
   }
   return out;
 }
+// Two currencies 29–31 apart: boxed on the chart with the time, both values and the pair's price
+const GAP_LO = 29, GAP_HI = 31;
+const PRIORITY = ['EUR', 'GBP', 'AUD', 'NZD', 'USD', 'CAD', 'CHF', 'JPY']; // usual base/quote order of forex pairs
+export function pairOf(a, b) {
+  const [base, quote] = [a, b].sort((x, y) => PRIORITY.indexOf(x) - PRIORITY.indexOf(y));
+  return { base, quote, sym: `${base}${quote}=X`, label: `${base}/${quote}`, dp: quote === 'JPY' ? 3 : 4 };
+}
+/** Price at time t from 5-minute bars [start ms, o, h, l, c]: the open of the bar starting at t, else the latest close before it */
+export function priceAt(bars, t) {
+  if (!bars?.length) return null;
+  let lo = 0, hi = bars.length - 1;
+  if (bars[0][0] > t) return null;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (bars[mid][0] <= t) lo = mid; else hi = mid - 1; }
+  return bars[lo][0] === t ? bars[lo][1] : bars[lo][4];
+}
+/** Stretches where the two lines are 29–31 apart (gap = difference between them); short breaks of up to 10 minutes are joined */
+export function gapZones(d, [a, b], bars) {
+  const sa = d?.series?.[a], sb = d?.series?.[b];
+  if (!sa || !sb) return [];
+  const runs = [];
+  for (let i = 0; i < d.t.length; i++) {
+    if (sa[i] == null || sb[i] == null) continue;
+    const g = Math.abs(sa[i] - sb[i]);
+    if (g < GAP_LO || g > GAP_HI) continue;
+    const last = runs.at(-1);
+    if (last && i - last.i1 <= 3) last.i1 = i; else runs.push({ i0: i, i1: i });
+  }
+  return runs.map((r) => ({ ...r, t0: d.t[r.i0], t1: d.t[r.i1], v: { [a]: sa[r.i0], [b]: sb[r.i0] }, gap: Math.abs(sa[r.i0] - sb[r.i0]), price: priceAt(bars, d.t[r.i0]) }));
+}
+const SHOW_KEY = 'tp.fxc.show';
+const loadOff = () => { try { const v = JSON.parse(localStorage.getItem(SHOW_KEY) || 'null'); if (Array.isArray(v) && v.some((c) => ORDER.includes(c))) return ORDER.filter((c) => !v.includes(c)); } catch { /* storage blocked */ } return []; };
+const saveOff = (off) => { try { localStorage.setItem(SHOW_KEY, JSON.stringify(ORDER.filter((c) => !off.includes(c)))); } catch { /* storage blocked */ } };
+const hm = (x) => new Date(x).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+const span = (z) => (z.t1 > z.t0 ? `${hm(z.t0)}–${hm(z.t1)}` : hm(z.t0));
+
 const niceStep = (span) => { const raw = span / 6, p = 10 ** Math.floor(Math.log10(raw || 1)), m = raw / p; return (m < 1.5 ? 1 : m < 3 ? 2 : m < 7 ? 5 : 10) * p; };
 const sign = (v, dp = 2) => (v == null ? '—' : `${v > 0 ? '+' : ''}${v.toFixed(dp)}`);
 
 /** The chart: the feed's strength lines, session bands, labels at the line ends, crosshair readout */
-function Lines({ data, off, hl, setHl, height }) {
+function Lines({ data, off, hl, setHl, height, zones = [], pair = null }) {
   const wrap = useRef(null);
   const [w, setW] = useState(900);
   const [hover, setHover] = useState(null);
@@ -68,6 +103,17 @@ function Lines({ data, off, hl, setHl, height }) {
   let lastY = -1e9; const placed = ends.map((e) => { let y = Y(e.v); if (y - lastY < 15) y = lastY + 15; lastY = y; return { ...e, y }; });
   const over = placed.length ? placed.at(-1).y - (H - padB + 4) : 0;
   if (over > 0) placed.forEach((p) => { p.y -= over; });
+  // 29–31 apart boxes: around both lines over that stretch, label above (or below when there's no room)
+  const taken = [];
+  const boxes = ccys.length === 2 ? zones.map((z) => {
+    let top = -Infinity, bot = Infinity;
+    for (let i = z.i0; i <= z.i1; i++) for (const c of ccys) { const v = series[c][i]; if (v != null) { top = Math.max(top, v); bot = Math.min(bot, v); } }
+    const x0 = Math.max(padL, X(z.i0) - 5), x1 = Math.min(w - padR, X(z.i1) + 5), y0 = Y(top) - 7, y1 = Y(bot) + 7;
+    const lw = 164, lh = 48, lx = Math.min(Math.max(padL, (x0 + x1) / 2 - lw / 2), w - padR - lw);
+    const ly = [y0 - 6 - lh, y1 + 6].find((y) => y >= padT - 6 && y + lh <= H - padB && !taken.some((r) => lx < r.x + lw && lx + lw > r.x && y < r.y + lh && y + lh > r.y));
+    if (ly != null) taken.push({ x: lx, y: ly });
+    return { z, x0, x1, y0, y1, lx, ly, lw, lh };
+  }) : [];
   // one path per day: each day starts again from 0 at the roll
   const isBreak = new Set(breaks);
   const path = (c) => series[c].map((v, i) => (v == null ? null : `${i === 0 || isBreak.has(i) ? 'M' : 'L'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`)).filter(Boolean).join(' ');
@@ -97,6 +143,7 @@ function Lines({ data, off, hl, setHl, height }) {
           {k % every === 0 && <text x={x0 + 4} y={H - 8} fontSize="10.5" fill="var(--muted)" fontFamily="var(--mono)">{fmtD(data.days?.[k] ?? t[bi])}</text>}
           {k % every === 0 && <text x={x0 + 4} y={padT - 10} fontSize="9.5" fill="var(--dim)" fontFamily="var(--mono)">{fmtT(data.days?.[k] ?? t[bi])} · 0</text>}
         </g>; })}
+        {boxes.map((b) => <rect key={`bx${b.z.i0}`} x={b.x0} y={b.y0} width={Math.max(10, b.x1 - b.x0)} height={Math.max(10, b.y1 - b.y0)} rx={5} fill="var(--text)" fillOpacity="0.06" stroke="var(--text)" strokeOpacity="0.6" strokeDasharray="4 3" pointerEvents="none" />)}
         {ccys.map((c) => { const dim = hl && hl !== c; return <g key={c} opacity={dim ? 0.18 : 1} style={{ transition: 'opacity .2s' }}>
           {!dim && hl === c && <path d={path(c)} fill="none" stroke={CCY_COL[c]} strokeWidth="6" opacity="0.35" filter={`url(#glow-${c})`} />}
           <path d={path(c)} pathLength={1} fill="none" stroke={CCY_COL[c]} strokeWidth={hl === c ? 2.8 : 1.9} strokeLinejoin="round" strokeLinecap="round" className="t-csm-line" />
@@ -108,6 +155,12 @@ function Lines({ data, off, hl, setHl, height }) {
           <text x={w - padR + 11} y={p.y + 4} fontSize="10.5" fill="#fff" fontWeight="800" fontFamily="var(--mono)">{p.c}</text>
           <text x={w - 6} y={p.y + 4} fontSize="10.5" fill="#fff" fontWeight="700" textAnchor="end" fontFamily="var(--mono)">{sign(p.v)}</text>
         </g>)}
+        {boxes.filter((b) => b.ly != null).map((b) => { const [p, q] = pair ? [pair.base, pair.quote] : ccys; return <g key={`lb${b.z.i0}`} pointerEvents="none" className="t-csm-zone">
+          <rect x={b.lx} y={b.ly} width={b.lw} height={b.lh} rx={7} fill="var(--panel)" stroke="var(--line2)" />
+          <text x={b.lx + 8} y={b.ly + 14} fontSize="10.5" fontWeight="800" fill="var(--text)" fontFamily="var(--mono)">{span(b.z)} <tspan fill="var(--muted)" fontWeight="600">· {b.z.gap.toFixed(2)} apart</tspan></text>
+          <text x={b.lx + 8} y={b.ly + 28} fontSize="10.5" fontFamily="var(--mono)"><tspan fill={CCY_COL[p]} fontWeight="800">{p}</tspan><tspan fill="var(--text2)"> {sign(b.z.v[p])}  </tspan><tspan fill={CCY_COL[q]} fontWeight="800">{q}</tspan><tspan fill="var(--text2)"> {sign(b.z.v[q])}</tspan></text>
+          <text x={b.lx + 8} y={b.ly + 42} fontSize="10.5" fontFamily="var(--mono)" fill="var(--text2)"><tspan fontWeight="800" fill="var(--text)">{pair?.label}</tspan> {b.z.price != null ? b.z.price.toFixed(pair.dp) : 'price —'}</text>
+        </g>; })}
         {hi0 != null && <g pointerEvents="none">
           <line x1={X(hi0)} x2={X(hi0)} y1={padT} y2={H - padB} stroke="var(--text2)" strokeDasharray="3 3" opacity="0.6" />
           {ccys.filter((c) => series[c][hi0] != null).map((c) => <circle key={c} cx={X(hi0)} cy={Y(series[c][hi0])} r={3.5} fill="var(--panel)" stroke={CCY_COL[c]} strokeWidth="2" />)}
@@ -116,6 +169,7 @@ function Lines({ data, off, hl, setHl, height }) {
       {hi0 != null && <div className="t-csm-tip" style={{ left: hover.x > w / 2 ? hover.x - 190 : hover.x + 16, top: Math.min(Math.max(8, hover.y - 90), H - 210) }}>
         <b>{new Date(t[hi0]).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}{breaks.includes(hi0) ? ' · day starts' : ''}</b>
         {rows.map(([c, v]) => <div key={c}><i style={{ background: CCY_COL[c] }} /><span>{c}</span><em className={v > 0 ? 'up' : v < 0 ? 'dn' : ''}>{sign(v, 2)}</em></div>)}
+        {rows.length === 2 && rows[0][1] != null && rows[1][1] != null && <div className="gap"><i /><span>Gap</span><em>{(rows[0][1] - rows[1][1]).toFixed(2)}</em></div>}
       </div>}
     </div>
   );
@@ -124,12 +178,18 @@ function Lines({ data, off, hl, setHl, height }) {
 /** Currency-strength chart: today's values from currency-strength.com, drawn exactly as given */
 export function StrengthMeter({ className = 'c12', compact = false }) {
   const { api } = useTerminal();
-  const [off, setOff] = useState([]);
+  const [off, setOff] = useState(loadOff); // currencies hidden; what's shown is remembered in this browser
+  useEffect(() => { saveOff(off); }, [off]);
   const [hl, setHl] = useState(null);
   const [big, setBig] = useState(false);
   const D = useDataset('fxs3', () => api.terminal.fxstrength(), { ttl: 60e3 });
   useEffect(() => { const k = (e) => e.key === 'Escape' && setBig(false); window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, []);
   const d = D.data;
+  const shown = d ? ORDER.filter((c) => d.series?.[c] && !off.includes(c)) : [];
+  const two = shown.length === 2 ? shown : null;
+  const pair = two ? pairOf(two[0], two[1]) : null;
+  const P = useDataset(pair ? `fxp5:${pair.sym}` : null, () => api.terminal.bars(pair.sym, '5m'), { ttl: 60e3, deps: [pair?.sym] });
+  const zones = useMemo(() => (two ? gapZones(d, two, P.data?.bars) : []), [d, two?.join(), P.data]); // eslint-disable-line
   const rank = d ? ORDER.filter((c) => d.series?.[c]).map((c) => [c, d.last[c], d.mom1h?.[c]]).sort((a, b) => b[1] - a[1]) : [];
   const best = rank[0], worst = rank.at(-1);
   const height = big ? Math.max(420, window.innerHeight - 260) : compact ? 340 : 470;
@@ -140,7 +200,7 @@ export function StrengthMeter({ className = 'c12', compact = false }) {
         {off.length > 0 && <button className="all" onClick={() => setOff([])}><Eye size={12} /> Show all</button>}
       </div>
       <div className={cx('t-fxs', compact && 'compact')}>
-        <div style={{ minWidth: 0 }}>{d && <Lines data={d} off={off} hl={hl} setHl={setHl} height={height} />}</div>
+        <div style={{ minWidth: 0 }}>{d && <Lines data={d} off={off} hl={hl} setHl={setHl} height={height} zones={zones} pair={pair} />}</div>
         {!compact && <div className="t-fxs-side">
           <div className="t-fxs-head"><span>Now</span><span>Today</span><span>Last hour</span></div>
           {rank.map(([c, v, m], i) => <div key={c} className={cx('t-fxs-row', off.includes(c) && 'off', hl === c && 'hl')} onMouseEnter={() => setHl(c)} onMouseLeave={() => setHl(null)} onClick={() => setOff((o) => (o.includes(c) ? o.filter((x) => x !== c) : [...o, c]))} title="Click to hide or show">
@@ -149,9 +209,14 @@ export function StrengthMeter({ className = 'c12', compact = false }) {
             <em className={m > 0 ? 'up' : m < 0 ? 'dn' : 't-dim'}>{m == null ? '—' : `${m > 0 ? '▲' : m < 0 ? '▼' : '•'} ${Math.abs(m).toFixed(1)}`}</em>
           </div>)}
           {best && worst && <div className="t-csm-pair"><span>Widest pairing now</span><b><i style={{ background: CCY_COL[best[0]] }} />{best[0]}<span>/</span><i style={{ background: CCY_COL[worst[0]] }} />{worst[0]}</b><em>{(best[1] - worst[1]).toFixed(2)} apart · long {best[0]}, short {worst[0]}</em></div>}
+          {two ? <div className="t-csm-zones">
+            <span>{two.join(' & ')} {GAP_LO}–{GAP_HI} apart today</span>
+            {zones.length ? zones.map((z) => <div key={z.i0}><b>{span(z)}</b><em>{z.gap.toFixed(2)}</em><code>{pair.label} {z.price != null ? z.price.toFixed(pair.dp) : P.loading ? '…' : '—'}</code></div>)
+              : <p>Not {GAP_LO}–{GAP_HI} apart yet today.</p>}
+          </div> : <div className="t-csm-zones hint">Show just two currencies (click the chips above to hide the others) to box the times they're {GAP_LO}–{GAP_HI} apart, with the pair's price.</div>}
         </div>}
       </div>
-      <div className="t-note">Values straight from <a href="https://currency-strength.com/en/" target="_blank" rel="noreferrer">currency-strength.com</a>, drawn exactly as their feed gives them: every 5 minutes since the 17:00 New York close ({d?.days?.length ? new Date(d.days[0]).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '03:30'} your time today; an hour earlier when New York is on summer time). The eight values always add up to 0: up means that currency is being bought against the others. Shaded bands are the Sydney, Tokyo, London and New York sessions.{d?.stale ? ' Their site didn’t answer just now, so this is the last copy we got.' : ''}</div>
+      <div className="t-note">Values straight from <a href="https://currency-strength.com/en/" target="_blank" rel="noreferrer">currency-strength.com</a>, drawn exactly as their feed gives them: every 5 minutes since the 17:00 New York close ({d?.days?.length ? new Date(d.days[0]).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '03:30'} your time today; an hour earlier when New York is on summer time). The eight values always add up to 0: up means that currency is being bought against the others. Shaded bands are the Sydney, Tokyo, London and New York sessions. With exactly two currencies shown, dashed boxes mark when they’re 29–31 apart (the gap between the two lines: USD +20 and EUR −10 are 30 apart), with the time, both values and the pair’s price from 5-minute bars. Your choice of currencies is remembered in this browser.{d?.stale ? ' Their site didn’t answer just now, so this is the last copy we got.' : ''}</div>
     </>
   );
   const panel = (

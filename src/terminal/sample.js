@@ -35,7 +35,10 @@ const ONAME = { XLK: 'Technology (XLK)', SMH: 'Semiconductors (SMH)', XLC: 'Comm
 const VOL = { Technology: 0.022, Communication: 0.019, 'Consumer discretionary': 0.02, Energy: 0.017, Financials: 0.015, Healthcare: 0.014, Industrials: 0.015, Materials: 0.016, 'Real estate': 0.015, Utilities: 0.011, 'Consumer staples': 0.01, IT: 0.017, Auto: 0.018, 'Metals & mining': 0.022, FMCG: 0.011, Pharma: 0.014, Power: 0.016, Telecom: 0.014, 'Capital goods': 0.018, Consumer: 0.018 };
 const STOCKS = [...US_STOCKS.map(([s, n, sec]) => [s, { n, g: 'US stocks', sec, p: 20 + (hash(s) % 880), v: VOL[sec] || 0.018 }]), ...IN_STOCKS.map(([s, n, sec]) => [s, { n, g: 'India stocks', sec, p: 150 + (hash(s) % 8850), v: VOL[sec] || 0.018 }])];
 const BASE = new Map([...OTHER.map((o) => [o[0], { n: ONAME[o[0]] || o[0], g: /^XL|^SMH$/.test(o[0]) ? 'US sectors' : /^\^CNX|^NIFTY_/.test(o[0]) ? 'India sectors' : 'Style', p: o[1], v: o[2] }]), ...STOCKS, ...WORLD.map((w) => [w[0], { n: w[1], g: w[2], p: w[3], v: w[4] }])]); // the monitor's names win
-const levelFor = (s) => BASE.get(s) || { n: s, p: 50 + (hash(s) % 400), v: 0.018 };
+// currency crosses (e.g. GBPJPY=X) priced from their two US-dollar legs, so the preview shows sensible rates
+const usdPer = (c) => (c === 'USD' ? 1 : BASE.get(`${c}USD=X`)?.p ?? (BASE.get(`USD${c}=X`) ? 1 / BASE.get(`USD${c}=X`).p : null));
+const crossLevel = (s) => { const m = /^([A-Z]{3})([A-Z]{3})=X$/.exec(s), a = m && usdPer(m[1]), b = m && usdPer(m[2]); return a && b ? { n: `${m[1]}/${m[2]}`, p: +(a / b).toPrecision(5), v: 0.006 } : null; };
+const levelFor = (s) => BASE.get(s) || crossLevel(s) || { n: s, p: 50 + (hash(s) % 400), v: 0.018 };
 
 // ── quotes ──
 export function sampleQuotes(now = Date.now()) {
@@ -283,7 +286,7 @@ export function sampleBars(symbol, interval = '1d', now = Date.now()) {
     for (let i = 0; i < daily.length; i += 5) { const w = daily.slice(i, i + 5).map((x) => x[1]), o = i ? daily[i - 1][1] : w[0]; out.push([daily[i][0], o, Math.max(o, ...w) * 1.004, Math.min(o, ...w) * 0.996, w.at(-1), Math.round(1e7 * (0.6 + (hash(sym + i) % 100) / 100))]); }
     return { symbol: sym, interval, bars: out, meta: { symbol: sym }, demo: true };
   }
-  const roundClock = /=X$|=F$|-USD$/.test(sym), step = interval === '15m' ? 15 * 60e3 : 3600e3, n = interval === '15m' ? (roundClock ? 96 * 5 : 26 * 5) : (roundClock ? 23 * 130 : 7 * 126), R = rng(hash(sym + interval)), vol = b.v * (interval === '15m' ? 0.18 : 0.36);
+  const roundClock = /=X$|=F$|-USD$/.test(sym), step = { '5m': 5, '15m': 15 }[interval] * 60e3 || 3600e3, n = interval === '5m' ? (roundClock ? 288 * 2 : 78 * 2) : interval === '15m' ? (roundClock ? 96 * 5 : 26 * 5) : (roundClock ? 23 * 130 : 7 * 126), R = rng(hash(sym + interval)), vol = b.v * ({ '5m': 0.1, '15m': 0.18 }[interval] || 0.36);
   const times = []; let t = Math.floor(now / step) * step;
   const allDay = /=X$|=F$/.test(sym), crypto = /-USD$/.test(sym); // currencies and futures: Sunday 22:00 to Friday 22:00 UTC; crypto every day
   const fxOpen = (d) => { const w = d.getUTCDay(), h = d.getUTCHours(); return !(w === 6 || (w === 0 && h < 22) || (w === 5 && h >= 22)); };

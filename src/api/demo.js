@@ -431,7 +431,7 @@ export const demoApi = {
     async breadth(basket) { return wait(sampleBreadth(basket)); },
     async equity(symbol) { if (!/^[A-Za-z0-9^.\-=&_]{1,25}$/.test(String(symbol || ''))) throw fail(400, 'Enter a valid symbol, e.g. AAPL, RELIANCE.NS, ^NSEI'); return wait(sampleEquity(symbol)); },
     async calendar() { return wait(sampleCalendar()); },
-    async bars(symbol, interval = '1d') { if (!/^[A-Za-z0-9^.\-=&_]{1,25}$/.test(String(symbol || ''))) throw fail(400, 'Enter a valid symbol'); if (!['15m', '1h', '4h', '1d', '1wk'].includes(interval)) throw fail(400, 'interval must be 15m, 1h, 4h, 1d or 1wk'); return wait(sampleBars(symbol, interval)); },
+    async bars(symbol, interval = '1d') { if (!/^[A-Za-z0-9^.\-=&_]{1,25}$/.test(String(symbol || ''))) throw fail(400, 'Enter a valid symbol'); if (!['5m', '15m', '1h', '4h', '1d', '1wk'].includes(interval)) throw fail(400, 'interval must be 5m, 15m, 1h, 4h, 1d or 1wk'); return wait(sampleBars(symbol, interval)); },
     async universe() { return wait(sampleUniverse()); },
     async fxstrength() { return wait(sampleFxStrength()); },
     async search(q) { return wait(sampleSearch(q)); },

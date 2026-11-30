@@ -506,6 +506,15 @@
 .t-csm-pair b i{width:10px;height:10px;border-radius:50%}
 .t-csm-pair b span{color:var(--dim)}
 .t-csm-pair em{font-style:normal;font-size:11.5px;color:var(--muted)}
+.t-csm-zones{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);display:grid;gap:5px;max-height:260px;overflow:auto}
+.t-csm-zones>span{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.t-csm-zones>div{display:grid;grid-template-columns:auto 52px 1fr;gap:8px;align-items:baseline;font-family:var(--mono);font-size:12px}
+.t-csm-zones>div em{font-style:normal;color:var(--muted);text-align:right}
+.t-csm-zones>div code{font-family:var(--mono);color:var(--text2);text-align:right;background:none;padding:0}
+.t-csm-zones p,.t-csm-zones.hint{margin:0;font-size:12px;color:var(--muted);line-height:1.45}
+.t-csm-zone{animation:tfade .3s ease both}
+.t-csm-tip .gap{border-top:1px dashed var(--line2);margin-top:3px;padding-top:4px}
+.t-csm-tip .gap i{background:transparent!important}
 .t-csm-bg{position:fixed;inset:0;z-index:69;background:rgba(5,8,15,.55);backdrop-filter:blur(3px);animation:tfade .2s}
 .t-csm-full{position:fixed!important;inset:24px;z-index:70;overflow:auto;animation:tpop .2s ease both}
 .t-csm-full{background:var(--panel)!important;box-shadow:0 30px 80px -20px rgba(0,0,0,.6)!important}
