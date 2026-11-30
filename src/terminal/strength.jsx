@@ -28,8 +28,8 @@ function sessionBands(t0, t1) {
   }
   return out;
 }
-// Two currencies 29–31 apart: boxed on the chart with the time, both values and the pair's price
-const GAP_LO = 29, GAP_HI = 31;
+// Two currencies whose values add up to 29–31 (e.g. USD +20 and EUR +10): boxed with the time, both values and the pair's price
+const SUM_LO = 29, SUM_HI = 31;
 const PRIORITY = ['EUR', 'GBP', 'AUD', 'NZD', 'USD', 'CAD', 'CHF', 'JPY']; // usual base/quote order of forex pairs
 export function pairOf(a, b) {
   const [base, quote] = [a, b].sort((x, y) => PRIORITY.indexOf(x) - PRIORITY.indexOf(y));
@@ -43,23 +43,24 @@ export function priceAt(bars, t) {
   while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (bars[mid][0] <= t) lo = mid; else hi = mid - 1; }
   return bars[lo][0] === t ? bars[lo][1] : bars[lo][4];
 }
-/** Stretches where the two lines are 29–31 apart (gap = difference between them); short breaks of up to 10 minutes are joined */
-export function gapZones(d, [a, b], bars) {
+/** Stretches where the two values add up to 29–31 (sum = value A + value B); short breaks of up to 10 minutes are joined */
+export function sumZones(d, [a, b], bars) {
   const sa = d?.series?.[a], sb = d?.series?.[b];
   if (!sa || !sb) return [];
   const runs = [];
   for (let i = 0; i < d.t.length; i++) {
     if (sa[i] == null || sb[i] == null) continue;
-    const g = Math.abs(sa[i] - sb[i]);
-    if (g < GAP_LO || g > GAP_HI) continue;
+    const sum = sa[i] + sb[i];
+    if (sum < SUM_LO || sum > SUM_HI) continue;
     const last = runs.at(-1);
     if (last && i - last.i1 <= 3) last.i1 = i; else runs.push({ i0: i, i1: i });
   }
-  return runs.map((r) => ({ ...r, t0: d.t[r.i0], t1: d.t[r.i1], v: { [a]: sa[r.i0], [b]: sb[r.i0] }, gap: Math.abs(sa[r.i0] - sb[r.i0]), price: priceAt(bars, d.t[r.i0]) }));
+  return runs.map((r) => ({ ...r, t0: d.t[r.i0], t1: d.t[r.i1], v: { [a]: sa[r.i0], [b]: sb[r.i0] }, sum: sa[r.i0] + sb[r.i0], price: priceAt(bars, d.t[r.i0]) }));
 }
 const SHOW_KEY = 'tp.fxc.show';
 const loadOff = () => { try { const v = JSON.parse(localStorage.getItem(SHOW_KEY) || 'null'); if (Array.isArray(v) && v.some((c) => ORDER.includes(c))) return ORDER.filter((c) => !v.includes(c)); } catch { /* storage blocked */ } return []; };
 const saveOff = (off) => { try { localStorage.setItem(SHOW_KEY, JSON.stringify(ORDER.filter((c) => !off.includes(c)))); } catch { /* storage blocked */ } };
+const dayLabel = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 const hm = (x) => new Date(x).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 const span = (z) => (z.t1 > z.t0 ? `${hm(z.t0)}–${hm(z.t1)}` : hm(z.t0));
 
@@ -103,7 +104,7 @@ function Lines({ data, off, hl, setHl, height, zones = [], pair = null }) {
   let lastY = -1e9; const placed = ends.map((e) => { let y = Y(e.v); if (y - lastY < 15) y = lastY + 15; lastY = y; return { ...e, y }; });
   const over = placed.length ? placed.at(-1).y - (H - padB + 4) : 0;
   if (over > 0) placed.forEach((p) => { p.y -= over; });
-  // 29–31 apart boxes: around both lines over that stretch, label above (or below when there's no room)
+  // sum 29–31 boxes: around both lines over that stretch, label above (or below when there's no room)
   const taken = [];
   const boxes = ccys.length === 2 ? zones.map((z) => {
     let top = -Infinity, bot = Infinity;
@@ -157,7 +158,7 @@ function Lines({ data, off, hl, setHl, height, zones = [], pair = null }) {
         </g>)}
         {boxes.filter((b) => b.ly != null).map((b) => { const [p, q] = pair ? [pair.base, pair.quote] : ccys; return <g key={`lb${b.z.i0}`} pointerEvents="none" className="t-csm-zone">
           <rect x={b.lx} y={b.ly} width={b.lw} height={b.lh} rx={7} fill="var(--panel)" stroke="var(--line2)" />
-          <text x={b.lx + 8} y={b.ly + 14} fontSize="10.5" fontWeight="800" fill="var(--text)" fontFamily="var(--mono)">{span(b.z)} <tspan fill="var(--muted)" fontWeight="600">· {b.z.gap.toFixed(2)} apart</tspan></text>
+          <text x={b.lx + 8} y={b.ly + 14} fontSize="10.5" fontWeight="800" fill="var(--text)" fontFamily="var(--mono)">{span(b.z)} <tspan fill="var(--muted)" fontWeight="600">· sum {b.z.sum.toFixed(2)}</tspan></text>
           <text x={b.lx + 8} y={b.ly + 28} fontSize="10.5" fontFamily="var(--mono)"><tspan fill={CCY_COL[p]} fontWeight="800">{p}</tspan><tspan fill="var(--text2)"> {sign(b.z.v[p])}  </tspan><tspan fill={CCY_COL[q]} fontWeight="800">{q}</tspan><tspan fill="var(--text2)"> {sign(b.z.v[q])}</tspan></text>
           <text x={b.lx + 8} y={b.ly + 42} fontSize="10.5" fontFamily="var(--mono)" fill="var(--text2)"><tspan fontWeight="800" fill="var(--text)">{pair?.label}</tspan> {b.z.price != null ? b.z.price.toFixed(pair.dp) : 'price —'}</text>
         </g>; })}
@@ -169,7 +170,7 @@ function Lines({ data, off, hl, setHl, height, zones = [], pair = null }) {
       {hi0 != null && <div className="t-csm-tip" style={{ left: hover.x > w / 2 ? hover.x - 190 : hover.x + 16, top: Math.min(Math.max(8, hover.y - 90), H - 210) }}>
         <b>{new Date(t[hi0]).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}{breaks.includes(hi0) ? ' · day starts' : ''}</b>
         {rows.map(([c, v]) => <div key={c}><i style={{ background: CCY_COL[c] }} /><span>{c}</span><em className={v > 0 ? 'up' : v < 0 ? 'dn' : ''}>{sign(v, 2)}</em></div>)}
-        {rows.length === 2 && rows[0][1] != null && rows[1][1] != null && <div className="gap"><i /><span>Gap</span><em>{(rows[0][1] - rows[1][1]).toFixed(2)}</em></div>}
+        {rows.length === 2 && rows[0][1] != null && rows[1][1] != null && <div className="gap"><i /><span>Sum</span><em>{(rows[0][1] + rows[1][1]).toFixed(2)}</em></div>}
       </div>}
     </div>
   );
@@ -182,14 +183,19 @@ export function StrengthMeter({ className = 'c12', compact = false }) {
   useEffect(() => { saveOff(off); }, [off]);
   const [hl, setHl] = useState(null);
   const [big, setBig] = useState(false);
-  const D = useDataset('fxs3', () => api.terminal.fxstrength(), { ttl: 60e3 });
+  const [day, setDay] = useState(null); // null = today (live); otherwise a saved trade date
+  const D = useDataset(day ? `fxs3:${day}` : 'fxs3', () => api.terminal.fxstrength(day || undefined), { ttl: day ? 30 * 60e3 : 60e3, deps: [day] });
+  const DAYS = useDataset('fxsdays', () => api.terminal.fxdays(), { ttl: 10 * 60e3 });
+  const liveDay = useRef(null); // today's trade date, so the list only offers earlier days
+  if (!day && D.data?.day) liveDay.current = D.data.day;
+  const pastDays = (DAYS.data?.days || []).filter((x) => x.day !== liveDay.current);
   useEffect(() => { const k = (e) => e.key === 'Escape' && setBig(false); window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, []);
   const d = D.data;
   const shown = d ? ORDER.filter((c) => d.series?.[c] && !off.includes(c)) : [];
   const two = shown.length === 2 ? shown : null;
   const pair = two ? pairOf(two[0], two[1]) : null;
   const P = useDataset(pair ? `fxp5:${pair.sym}` : null, () => api.terminal.bars(pair.sym, '5m'), { ttl: 60e3, deps: [pair?.sym] });
-  const zones = useMemo(() => (two ? gapZones(d, two, P.data?.bars) : []), [d, two?.join(), P.data]); // eslint-disable-line
+  const zones = useMemo(() => (two ? sumZones(d, two, P.data?.bars) : []), [d, two?.join(), P.data]); // eslint-disable-line
   const rank = d ? ORDER.filter((c) => d.series?.[c]).map((c) => [c, d.last[c], d.mom1h?.[c]]).sort((a, b) => b[1] - a[1]) : [];
   const best = rank[0], worst = rank.at(-1);
   const height = big ? Math.max(420, window.innerHeight - 260) : compact ? 340 : 470;
@@ -202,7 +208,7 @@ export function StrengthMeter({ className = 'c12', compact = false }) {
       <div className={cx('t-fxs', compact && 'compact')}>
         <div style={{ minWidth: 0 }}>{d && <Lines data={d} off={off} hl={hl} setHl={setHl} height={height} zones={zones} pair={pair} />}</div>
         {!compact && <div className="t-fxs-side">
-          <div className="t-fxs-head"><span>Now</span><span>Today</span><span>Last hour</span></div>
+          <div className="t-fxs-head"><span>{day ? 'Close' : 'Now'}</span><span>{day ? 'Day' : 'Today'}</span><span>Last hour</span></div>
           {rank.map(([c, v, m], i) => <div key={c} className={cx('t-fxs-row', off.includes(c) && 'off', hl === c && 'hl')} onMouseEnter={() => setHl(c)} onMouseLeave={() => setHl(null)} onClick={() => setOff((o) => (o.includes(c) ? o.filter((x) => x !== c) : [...o, c]))} title="Click to hide or show">
             <i style={{ background: CCY_COL[c] }} /><b>{c}</b><span className="t-dim">#{i + 1}</span>
             <em className={v > 0 ? 'up' : v < 0 ? 'dn' : ''}>{sign(v)}</em>
@@ -210,18 +216,18 @@ export function StrengthMeter({ className = 'c12', compact = false }) {
           </div>)}
           {best && worst && <div className="t-csm-pair"><span>Widest pairing now</span><b><i style={{ background: CCY_COL[best[0]] }} />{best[0]}<span>/</span><i style={{ background: CCY_COL[worst[0]] }} />{worst[0]}</b><em>{(best[1] - worst[1]).toFixed(2)} apart · long {best[0]}, short {worst[0]}</em></div>}
           {two ? <div className="t-csm-zones">
-            <span>{two.join(' & ')} {GAP_LO}–{GAP_HI} apart today</span>
-            {zones.length ? zones.map((z) => <div key={z.i0}><b>{span(z)}</b><em>{z.gap.toFixed(2)}</em><code>{pair.label} {z.price != null ? z.price.toFixed(pair.dp) : P.loading ? '…' : '—'}</code></div>)
-              : <p>Not {GAP_LO}–{GAP_HI} apart yet today.</p>}
-          </div> : <div className="t-csm-zones hint">Show just two currencies (click the chips above to hide the others) to box the times they're {GAP_LO}–{GAP_HI} apart, with the pair's price.</div>}
+            <span>{two.join(' + ')} = {SUM_LO}–{SUM_HI} {day ? dayLabel(day) : 'today'}</span>
+            {zones.length ? zones.map((z) => <div key={z.i0}><b>{span(z)}</b><em>{z.sum.toFixed(2)}</em><code>{pair.label} {z.price != null ? z.price.toFixed(pair.dp) : P.loading ? '…' : '—'}</code></div>)
+              : <p>Their values haven't added up to {SUM_LO}–{SUM_HI} {day ? 'that day' : 'yet today'}.</p>}
+          </div> : <div className="t-csm-zones hint">Show just two currencies (click the chips above to hide the others) to box the times their values add up to {SUM_LO}–{SUM_HI}, with the pair's price.</div>}
         </div>}
       </div>
-      <div className="t-note">Values straight from <a href="https://currency-strength.com/en/" target="_blank" rel="noreferrer">currency-strength.com</a>, drawn exactly as their feed gives them: every 5 minutes since the 17:00 New York close ({d?.days?.length ? new Date(d.days[0]).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '03:30'} your time today; an hour earlier when New York is on summer time). The eight values always add up to 0: up means that currency is being bought against the others. Shaded bands are the Sydney, Tokyo, London and New York sessions. With exactly two currencies shown, dashed boxes mark when they’re 29–31 apart (the gap between the two lines: USD +20 and EUR −10 are 30 apart), with the time, both values and the pair’s price from 5-minute bars. Your choice of currencies is remembered in this browser.{d?.stale ? ' Their site didn’t answer just now, so this is the last copy we got.' : ''}</div>
+      <div className="t-note">{day ? `Saved copy for ${dayLabel(day)}. ` : ''}Values straight from <a href="https://currency-strength.com/en/" target="_blank" rel="noreferrer">currency-strength.com</a>, drawn exactly as their feed gives them: every 5 minutes since the 17:00 New York close ({d?.days?.length ? new Date(d.days[0]).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '03:30'} your time; an hour earlier when New York is on summer time). The eight values always add up to 0: up means that currency is being bought against the others. Shaded bands are the Sydney, Tokyo, London and New York sessions. With exactly two currencies shown, dashed boxes mark when their two values add up to 29–31 (USD +20 and EUR +10 = 30), with the time, both values and the pair’s price from 5-minute bars (the last 5 days). Every day is saved to the database; pick an earlier day from the list. Your choice of currencies is remembered in this browser.{d?.stale ? ' Their site didn’t answer just now, so this is the last copy we got.' : ''}</div>
     </>
   );
   const panel = (
-    <Panel className={big ? 'c12 t-csm-full' : className} title={`Currency strength · today${d?.days?.length ? ` from ${new Date(d.days[0]).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : ''}`} info="csm"
-      right={<span className="t-row"><Fresh at={D.at} refreshing={D.refreshing} onRefresh={() => D.reload(true)} /><button className="t-btn sm" onClick={() => setBig((v) => !v)} title={big ? 'Exit full screen (Esc)' : 'Full screen'}>{big ? <Minimize2 size={12} /> : <Maximize2 size={12} />}</button></span>}>
+    <Panel className={big ? 'c12 t-csm-full' : className} title={`Currency strength · ${day ? dayLabel(day) : 'today'}${d?.days?.length ? ` from ${new Date(d.days[0]).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : ''}`} info="csm"
+      right={<span className="t-row">{(pastDays.length > 0 || day) && <select className="t-sel" value={day || ''} onChange={(e) => setDay(e.target.value || null)} title="Saved days"><option value="">Today (live)</option>{pastDays.map((x) => <option key={x.day} value={x.day}>{dayLabel(x.day)}</option>)}</select>}<Fresh at={D.at} refreshing={D.refreshing} onRefresh={() => D.reload(true)} /><button className="t-btn sm" onClick={() => setBig((v) => !v)} title={big ? 'Exit full screen (Esc)' : 'Full screen'}>{big ? <Minimize2 size={12} /> : <Maximize2 size={12} />}</button></span>}>
       {D.loading && !d ? <Loading what="currency strength" /> : D.error && !d ? <Err msg={D.error} retry={() => D.reload(true)} /> : d && body}
     </Panel>
   );

@@ -316,13 +316,22 @@ export function sampleStrengthFeed(now = Date.now()) {
   }
   return C.map((key, k) => ({ key, values: rows[k] }));
 }
+const tradeDate = (start) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(start + 7 * 3600e3));
+/** Last minute of a trade date's FX day (YYYY-MM-DD) */
+export const sampleDayEnd = (day) => { const [y, m, d] = day.split('-').map(Number); return fxDayOf(Date.UTC(y, m - 1, d, 12)) + 864e5 - 60e3; };
+/** The days the preview pretends are saved: the last 8 weekdays before today */
+export function sampleStrengthDays(now = Date.now()) {
+  const out = []; let d = fxDayOf(now);
+  while (out.length < 8) { d = fxDayOf(d - 3600e3); const day = tradeDate(d), wd = new Date(`${day}T12:00:00Z`).getUTCDay(); if (wd !== 0 && wd !== 6) out.push({ day, start: d, points: 288 }); }
+  return { days: out };
+}
 /** The preview's copy of the server's parseStrengthFeed: values pass through unchanged */
 export function sampleFxStrength(now = Date.now()) {
   const rows = sampleStrengthFeed(now), by = Object.fromEntries(rows.map((r) => [r.key, new Map(r.values)]));
   const have = rows.map((r) => r.key), t = [...new Set(rows.flatMap((r) => r.values.map((v) => v[0])))].sort((a2, b2) => a2 - b2);
   const series = Object.fromEntries(have.map((c) => { let v = null; return [c, t.map((x) => (v = by[c].has(x) ? by[c].get(x) + 0 : v))]; }));
   const n = t.length - 1, h = Math.max(0, t.findIndex((x) => x >= t[n] - 3600e3)), at = (c, i) => series[c][i] ?? 0;
-  return { window: '1d', interval: '5m', t, series, breaks: [0], days: [t[0]], unit: '', source: 'currency-strength.com (sample)',
+  return { window: '1d', interval: '5m', day: tradeDate(t[0]), t, series, breaks: [0], days: [t[0]], unit: '', source: 'currency-strength.com (sample)',
     last: Object.fromEntries(have.map((c) => [c, at(c, n)])), mom1h: Object.fromEntries(have.map((c) => [c, +(at(c, n) - at(c, h)).toFixed(2)])) };
 }
 export function sampleSearch(q) {
