@@ -10,6 +10,7 @@ import Journal from './pages/Journal.jsx';
 import Analytics from './pages/Analytics.jsx';
 import Propfirm from './pages/Propfirm.jsx';
 import Strategy from './pages/Strategy.jsx';
+import Leaderboard from './pages/Leaderboard.jsx';
 import Options from './pages/Options.jsx';
 import Stocks from './pages/Stocks.jsx';
 import Goldbach from './pages/Goldbach.jsx';
@@ -57,6 +58,7 @@ export default function App() {
           <Route path="analytics" element={<Analytics />} />
           <Route path="propfirm" element={<Propfirm />} />
           <Route path="strategy" element={<Strategy />} />
+          <Route path="leaderboard" element={<Leaderboard />} />
           <Route path="options" element={admin(<Options />, 'options')} />
           <Route path="stocks" element={admin(<Stocks />, 'stocks')} />
           <Route path="goldbach" element={admin(<Goldbach />, 'goldbach')} />

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { SESSIONS, POS, NEG, EXIT_HOW, SL_MOVED, missingFields, guessExit } from '../lib/tradeFields.js';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowUp, ArrowDown, FileText, SlidersHorizontal, ImagePlus, Clipboard, Plus, X, Trash2, Check } from 'lucide-react';
 import { useApp } from '../store/AppContext.jsx';
@@ -9,22 +10,19 @@ import { compressImage } from '../lib/image.js';
 import { fromCSV } from '../lib/csv.js';
 import AssetPicker from '../components/AssetPicker.jsx';
 
-const SESSIONS = ['Asia', 'London', 'NY AM', 'NY PM', 'No session'];
-const POS = ['Patient', 'Disciplined', 'Focused', 'Calm', 'Confident', 'Rule-Following', 'Selective', 'Prepared'];
-const NEG = ['Fomo', 'Revenge', 'Overconfident', 'Impatient', 'Fearful', 'Greedy', 'Distracted', 'Frustrated', 'Anxious'];
 const GRADES = ['A+', 'A', 'B', 'C', 'F'];
 const gcls = { A: 'g-a', C: 'g-c', F: 'g-f' };
 
 const blank = () => ({
   date: today(), symbol: '', assetClass: 'Futures', tradeType: 'Day', direction: 'long', session: '', followedPlan: true, accounts: [],
   entry: '', exit: '', pnl: '', size: '', plannedRR: '', realizedRR: '', entryTime: '', exitTime: '', stopLoss: '', target: '', partials: [], addOns: [],
-  mae: '', mfe: '', exitReason: '', playbook: '', targets: [], confluences: [], confirmations: [], bonus: [], postLoss: 'No revenge trade',
+  mae: '', mfe: '', exitReason: '', exitHow: '', slMoved: '', playbook: '', targets: [], confluences: [], confirmations: [], bonus: [], postLoss: 'No revenge trade',
   emotionsPos: [], emotionsNeg: [], grade: '', notes: '', images: [],
 });
 const NUMS = ['entry', 'exit', 'pnl', 'size', 'plannedRR', 'realizedRR', 'stopLoss', 'target', 'mae', 'mfe'];
 
 export default function LogTrade({ open, onClose, trade, tab: startTab }) {
-  const { saveTrade, deleteTrade, accounts, settings, updateUser, notify, importTrades, openModal, confirmAsk } = useApp();
+  const { saveTrade, deleteTrade, accounts, settings, updateUser, notify, importTrades, openModal, confirmAsk, scope, fundedIds, track } = useApp();
   const [tab, setTab] = useState('Advanced');
   const [f, setF] = useState(blank());
   const [saving, setSaving] = useState(false);
@@ -57,6 +55,8 @@ export default function LogTrade({ open, onClose, trade, tab: startTab }) {
 
   const save = async () => {
     const noTrade = tab === 'No Trade Day';
+    if (!noTrade && !trade && scope === 'funded' && !(f.accounts || []).some((x) => fundedIds.has(x))) return notify('Pick the funded account for this trade (or switch to Evals)');
+    if (!noTrade && !trade) { const miss = missingFields(f); if (miss.length) return notify(`Still needed: ${miss.join(', ')}`); }
     const body = { ...f, noTrade };
     for (const k of NUMS) { const n = parseFloat(String(body[k]).replace(/[$,]/g, '')); body[k] = Number.isFinite(n) ? n : null; }
     if (noTrade) { body.pnl = 0; body.symbol = ''; }
@@ -65,7 +65,8 @@ export default function LogTrade({ open, onClose, trade, tab: startTab }) {
     body.addOns = body.addOns.filter((p) => p.price || p.size);
     delete body.id; delete body.user; delete body.createdAt; delete body.updatedAt;
     setSaving(true);
-    try { await saveTrade(body, trade?.id); notify(trade ? 'Trade updated' : noTrade ? 'No-trade day logged' : 'Trade logged'); onClose(); }
+    if (!body.exitHow && !noTrade) body.exitHow = guessExit(body) || '';
+    try { await saveTrade(body, trade?.id); if (!trade) track?.('log-trade'); notify(trade ? 'Trade updated' : noTrade ? 'No-trade day logged' : 'Trade logged'); onClose(); }
     catch (e) { notify(e.message); }
     setSaving(false);
   };
@@ -129,10 +130,16 @@ export default function LogTrade({ open, onClose, trade, tab: startTab }) {
                     <div className="fgrid">
                       <Field label="Entry price"><input className="input" inputMode="decimal" placeholder="0.00" value={f.entry} onChange={set('entry')} onBlur={() => { autoPnl(); autoRR(); }} /></Field>
                       <Field label="Exit price"><input className="input" inputMode="decimal" placeholder="0.00" value={f.exit} onChange={set('exit')} onBlur={() => { autoPnl(); autoRR(); }} /></Field>
+                      <Field label="Stop loss"><input className="input" inputMode="decimal" placeholder="0.00" value={f.stopLoss} onChange={set('stopLoss')} onBlur={autoRR} /></Field>
+                      <Field label="Take profit"><input className="input" inputMode="decimal" placeholder="0.00" value={f.target} onChange={set('target')} onBlur={autoRR} /></Field>
                       <Field label="P&L"><input className="input" inputMode="decimal" placeholder="$ +500 or -200" value={f.pnl} onChange={set('pnl')} style={{ color: parseFloat(f.pnl) < 0 ? 'var(--red)' : parseFloat(f.pnl) > 0 ? 'var(--green)' : undefined }} /></Field>
                       <Field label="Size / Qty"><input className="input" inputMode="decimal" placeholder="1" value={f.size} onChange={set('size')} /></Field>
                       <Field label="Planned R:R"><input className="input" inputMode="decimal" placeholder="e.g. 2.0" value={f.plannedRR} onChange={set('plannedRR')} /></Field>
                       <Field label="Realized R:R"><input className="input" inputMode="decimal" placeholder="e.g. 2.5" value={f.realizedRR} onChange={set('realizedRR')} /></Field>
+                    </div>
+                    <div className="fgrid" style={{ marginTop: 16 }}>
+                      <Field label="How it ended"><div className="row wrap" style={{ gap: 8 }}>{EXIT_HOW.map((o) => <button key={o.value} className={cls('chip', f.exitHow === o.value && 'on')} onClick={() => set('exitHow')(f.exitHow === o.value ? '' : o.value)}>{o.label}</button>)}</div></Field>
+                      <Field label={<>Moved your stop? <span className="dim" style={{ textTransform: 'none' }}>(optional)</span></>}><div className="row wrap" style={{ gap: 8 }}>{SL_MOVED.map((o) => <button key={o.value} className={cls('chip', f.slMoved === o.value && 'on')} onClick={() => set('slMoved')(f.slMoved === o.value ? '' : o.value)}>{o.label}</button>)}</div></Field>
                     </div>
                     {adv && (
                       <>
@@ -140,8 +147,6 @@ export default function LogTrade({ open, onClose, trade, tab: startTab }) {
                         <div className="fgrid">
                           <Field label="Entry time"><input type="time" step="1" className="input" value={f.entryTime || ''} onChange={set('entryTime')} /></Field>
                           <Field label="Exit / close time"><input type="time" step="1" className="input" value={f.exitTime || ''} onChange={set('exitTime')} /></Field>
-                          <Field label="Stop loss"><input className="input" inputMode="decimal" placeholder="0.00" value={f.stopLoss} onChange={set('stopLoss')} onBlur={autoRR} /></Field>
-                          <Field label="Target"><input className="input" inputMode="decimal" placeholder="0.00" value={f.target} onChange={set('target')} onBlur={autoRR} /></Field>
                           <Legs label="Partials" add="Add partial" value={f.partials} onChange={set('partials')} />
                           <Legs label="Add-ons" add="Add add-on" value={f.addOns} onChange={set('addOns')} />
                           <Field label={<>MAE (max adverse) <span className="dim" style={{ textTransform: 'none' }}>(optional)</span></>}><input className="input" inputMode="decimal" placeholder="Against you, in $" value={f.mae} onChange={set('mae')} /></Field>
@@ -213,13 +218,19 @@ function Section({ title, sub, children }) {
   );
 }
 
+/** Accounts for the current view (Evals or Funded), plus any already picked; "Show all" lists every active account */
 function AccountPick({ accounts, value, onChange }) {
-  const act = accounts.filter((a) => a.status === 'active');
+  const { scope } = useApp();
+  const [all, setAll] = useState(false);
+  const fits = (a) => (scope === 'funded' ? a.kind === 'funded' : a.kind !== 'funded');
+  const act = accounts.filter((a) => a.status === 'active' && (all || fits(a) || value.includes(a.id)));
+  const hidden = accounts.filter((a) => a.status === 'active' && !fits(a)).length;
   return (
     <div className="row wrap" style={{ gap: 8 }}>
       <button className={cls('chip', !value.length && 'on')} onClick={() => onChange([])}>None</button>
-      {act.map((a) => <button key={a.id} className={cls('chip', value.includes(a.id) && 'on')} onClick={() => onChange(value.includes(a.id) ? value.filter((x) => x !== a.id) : [...value, a.id])}>{a.name}</button>)}
+      {act.map((a) => <button key={a.id} className={cls('chip', value.includes(a.id) && 'on')} onClick={() => onChange(value.includes(a.id) ? value.filter((x) => x !== a.id) : [...value, a.id])}>{a.name}{a.kind === 'funded' && <span className="tag green" style={{ padding: '1px 6px', fontSize: 10.5, marginLeft: 6 }}>Funded</span>}</button>)}
       {act.length > 1 && <button className="chip" onClick={() => onChange(act.map((a) => a.id))}>All {act.length} (copier)</button>}
+      {hidden > 0 && <button className="chip ghost" onClick={() => setAll((v) => !v)}>{all ? `Only ${scope === 'funded' ? 'funded' : 'eval'} accounts` : `Show all (${hidden} more)`}</button>}
     </div>
   );
 }

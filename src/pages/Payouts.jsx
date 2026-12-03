@@ -6,6 +6,7 @@ import { Seg, Reveal, Dialog, Field } from '../components/ui.jsx';
 import { propAnalysis, fmtUsd, ymdOf } from '../lib/personal.js';
 import { kfmt } from '../lib/format.js';
 import Board from '../components/Board.jsx';
+import { UpcomingCard, PayoutInsights, useUpcoming } from '../features/PayoutsPlus.jsx';
 
 /**
  * Accounts from the Propfirm page, as purchase and payout rows.
@@ -46,6 +47,7 @@ export default function Payouts() {
   const [edit, setEdit] = useState(null); // { kind, item }
   const [q, setQ] = useState('');
   const [firm, setFirm] = useState('All');
+  const up = useUpcoming();
   const load = () => Promise.all([api.personal.list('props/purchases'), api.personal.list('props/payouts')])
     .then(([a, b]) => { setBuys(a.items); setPays(b.items); }).catch((e) => notify(e.message));
   useEffect(() => { load(); }, []); // eslint-disable-line
@@ -96,6 +98,8 @@ export default function Payouts() {
         </div>
       </div>
 
+      <UpcomingCard data-blk="upcoming" up={up} onChange={load} />
+
       {empty ? (
         <Reveal className="card" style={{ marginTop: 16, padding: 28, textAlign: 'center' }}>
           <h3 style={{ marginTop: 0 }}>Nothing tracked yet</h3>
@@ -125,6 +129,8 @@ export default function Payouts() {
               <Reveal key={l} className="card stat" style={{ padding: 16 }}><div className="label">{l}</div><div className="val" style={{ fontSize: 24, marginTop: 10, color: c }}>{v}</div>{sub && <div className="foot" style={{ fontSize: 12.5 }}>{sub}</div>}</Reveal>
             ))}
           </div>
+
+          <PayoutInsights data-blk="insights2" buys={allBuys} pays={allPays} upcoming={up.items || []} />
 
           <Reveal className="card" style={{ marginTop: 16 }}>
             <h3 className="row" style={{ margin: 0, fontSize: 17 }}><Lightbulb size={17} /> What the numbers say</h3>

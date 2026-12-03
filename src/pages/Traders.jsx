@@ -9,6 +9,7 @@ import { weekWorst } from '../lib/coach.js';
 import { cls } from '../lib/format.js';
 import Board from '../components/Board.jsx';
 import { RoleTag } from './Access.jsx';
+import CompareTraders from '../features/CompareTraders.jsx';
 
 const money = (n, d = 0) => (n == null || !Number.isFinite(n) ? '—' : `${n < 0 ? '-' : n > 0 ? '+' : ''}$${Math.abs(n).toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: d })}`);
 const pct = (n) => (Number.isFinite(n) ? `${n.toFixed(0)}%` : '—');
@@ -22,7 +23,7 @@ export default function Traders() {
 }
 
 function TraderList() {
-  const { api } = useApp();
+  const { api, isSuper } = useApp();
   const nav = useNavigate();
   const [users, setUsers] = useState(null);
   const [err, setErr] = useState('');
@@ -54,6 +55,7 @@ function TraderList() {
           ))}
         </div>
       )}
+      {isSuper && users && <CompareTraders data-blk="compare" users={users} />}
       <Reveal className="card" style={{ marginTop: 16, padding: 0, overflow: 'hidden' }}>
         <div style={{ overflowX: 'auto' }}>
           <table className="tbl tr-tbl">

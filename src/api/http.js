@@ -153,6 +153,11 @@ export const httpApi = {
     quotes: (symbols) => req('GET', `/terminal/quotes${qs({ symbols: symbols.join(',') })}`),
     stream: (onEvent, onState) => openStream('/terminal/stream', onEvent, onState),
   },
+  activity: {
+    log: (b) => req('POST', '/activity', b),
+    summary: (days) => req('GET', `/activity/summary${qs({ days })}`),
+  },
+  leaderboard: { get: (q = {}) => req('GET', `/leaderboard${qs(q)}`) },
   // Admin's own tracking: money, prop-firm payouts, lifestyle
   personal: {
     list: (kind, q = {}) => req('GET', `/me/${kind}${qs(q)}`),

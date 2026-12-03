@@ -14,12 +14,14 @@ import { improvementPlan, avoidList } from '../lib/coach.js';
 import { tradeScore } from '../lib/stats.js';
 import { weekStart } from '../lib/dates.js';
 import Board from '../components/Board.jsx';
+import { ScopeTag, ScopeCompare } from '../components/Scope.jsx';
+import { OutlookCard } from '../components/Insights.jsx';
 
 const TABS = ['Overview', 'Coach', 'Performance', 'Time', 'Psychology', 'Insights', 'Risk'];
 const G = 'var(--green)', R = 'var(--red)';
 
 export default function Analytics() {
-  const { trades: all, breakEven, hidePnl, toggleHide, accounts, openModal } = useApp();
+  const { scoped: all, scope, setScope, breakEven, hidePnl, toggleHide, scopeAccounts: accounts, openModal } = useApp();
   const [tab, setTab] = useState('Overview');
   const [range, setRange] = useState('All');
   const [acct, setAcct] = useState('');
@@ -34,12 +36,19 @@ export default function Analytics() {
   const s = useMemo(() => summary(trades, breakEven), [trades, breakEven]);
   const go = (t) => { setTab(t); document.getElementById(`sec-${t}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 
-  if (!real(all).length) return <div className="page"><Empty icon={<BarChart3 />} title="Nothing to analyse yet">Log a few trades and every chart here fills in. All analytics are free.</Empty></div>;
+  if (!real(all).length) return (
+    <div className="page">
+      {scope === 'funded'
+        ? <Empty icon={<BarChart3 />} title="No funded trades yet" action={<button className="btn" onClick={() => setScope('evals')}>Back to Evals</button>}>Trades on a funded (master) account show here. Pick the funded account when you log a trade.</Empty>
+        : <Empty icon={<BarChart3 />} title="Nothing to analyse yet">Log a few trades and every chart here fills in. All analytics are free.</Empty>}
+    </div>
+  );
+  const since = range === 'All' ? null : range === 'YTD' ? `${today().slice(0, 4)}-01-01` : addDays(today(), -({ '30D': 30, '90D': 90 }[range]) + 1);
 
   return (
     <Board id="analytics" className="page">
       <div data-fixed className="page-head row between wrap sticky-head" style={{ gap: 12 }}>
-        <div><h1 style={{ margin: 0, fontSize: 26, fontWeight: 600 }}>Analytics</h1><div className="muted">{s.count} trades analysed</div></div>
+        <div><h1 style={{ margin: 0, fontSize: 26, fontWeight: 600, gap: 10 }} className="row">Analytics <ScopeTag /></h1><div className="muted">{s.count} trades analysed</div></div>
         <Seg options={TABS} value={tab} onChange={go} size="lg" />
         <div className="row">
           <select className="select" style={{ width: 150, padding: '8px 12px' }} value={acct} onChange={(e) => setAcct(e.target.value)}><option value="">All accounts</option>{accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
@@ -58,6 +67,10 @@ export default function Analytics() {
         <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,420px),1fr))', marginTop: 14 }}>
           <Reveal className="card"><h3>Cumulative P&amp;L</h3><CumChart trades={trades} /></Reveal>
           <Reveal delay={0.05} className="card"><h3 style={{ marginBottom: 12 }}>P&amp;L Calendar</h3><Calendar trades={trades} /></Reveal>
+        </div>
+        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,420px),1fr))', marginTop: 14 }}>
+          <ScopeCompare range={since} />
+          <OutlookCard />
         </div>
       </section>
 

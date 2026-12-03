@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api, getToken, setToken } from '../api/index.js';
 import { can, canAnyTerminal } from '../lib/access.js';
+import { ymd } from '../lib/dates.js';
 
 const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);
@@ -11,6 +12,8 @@ export function AppProvider({ children }) {
   const [allTrades, setAllTrades] = useState([]);
   const [accounts, setAccounts] = useState([]);
   const [mode, setModeState] = useState(() => localStorage.getItem('edgelog.mode') || 'live');
+  // Evals / Funded view (top bar). Funded = trades on a funded (master) account.
+  const [scope, setScopeState] = useState(() => (localStorage.getItem('tp.scope') === 'funded' ? 'funded' : 'evals'));
   const [toast, setToast] = useState(null);
   const [modal, setModal] = useState(null); // {type, props}
   const [ask, setAsk] = useState(null); // {msg, type, resolve}
@@ -24,6 +27,14 @@ export function AppProvider({ children }) {
   const setTheme = (t) => { localStorage.setItem('edgelog.theme', t); setThemeState(t); };
   const toggleTheme = () => setTheme(theme === 'light' ? 'dark' : 'light');
 
+  // Usage log (super admin sees it on the Admins page): visits after 30+ min away, sign-ins, pages and key actions
+  const logEvent = useCallback((type, feature) => {
+    if (!getToken()) return;
+    const d = new Date();
+    try { localStorage.setItem('tp.lastSeenAt', String(Date.now())); } catch { /* */ }
+    api.activity?.log({ type, feature, day: ymd(d), hour: d.getHours() }).catch(() => {});
+  }, []);
+  const track = useCallback((feature) => logEvent('feature', feature), [logEvent]);
   const notify = useCallback((msg) => { setToast(msg); clearTimeout(window.__t); window.__t = setTimeout(() => setToast(null), 2600); }, []);
   const setMode = (m) => { localStorage.setItem('edgelog.mode', m); setModeState(m); };
   const toggleHide = () => setHidePnl((h) => { localStorage.setItem('edgelog.hide', h ? '0' : '1'); return !h; });
@@ -64,6 +75,7 @@ export function AppProvider({ children }) {
   const signIn = async (kind, creds) => {
     const { token, user } = await api.auth[kind](creds);
     setToken(token);
+    logEvent('signin');
     try { localStorage.setItem('tp.lastUser', user.username); } catch { /* */ }
     setTheme('light');
     setUser(user);
@@ -78,6 +90,28 @@ export function AppProvider({ children }) {
   const signOut = () => { setToken(null); setUser(null); setAllTrades([]); setAccounts([]); };
 
   const updateUser = async (patch) => { const { user } = await api.auth.update(patch); const fresh = { ...user, settings: { ...(user.settings || {}) } }; setUser(fresh); return fresh; };
+
+  useEffect(() => {
+    if (!user) return undefined;
+    const maybeVisit = () => {
+      const last = Number(localStorage.getItem('tp.lastSeenAt')) || 0;
+      if (Date.now() - last > 30 * 60e3) logEvent('visit'); else localStorage.setItem('tp.lastSeenAt', String(Date.now()));
+    };
+    maybeVisit();
+    const onShow = () => document.visibilityState === 'visible' && maybeVisit();
+    document.addEventListener('visibilitychange', onShow);
+    return () => document.removeEventListener('visibilitychange', onShow);
+  }, [user?.username, logEvent]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The view follows the account (same on every device); the switch saves it there
+  useEffect(() => {
+    const s = user?.settings?.scope;
+    if (s === 'evals' || s === 'funded') { localStorage.setItem('tp.scope', s); setScopeState(s); }
+  }, [user?.username]); // eslint-disable-line react-hooks/exhaustive-deps
+  const setScope = (s) => {
+    localStorage.setItem('tp.scope', s); setScopeState(s);
+    api.auth.update({ settings: { scope: s } }).catch(() => {});
+  };
 
   const saveTrade = async (data, id) => {
     if (id) {
@@ -97,9 +131,20 @@ export function AppProvider({ children }) {
   const removeAccount = async (id) => { await api.accounts.remove(id); setAccounts((x) => x.filter((a) => a.id !== id)); await loadData(); };
 
   const trades = useMemo(() => allTrades.filter((t) => (t.mode || 'live') === mode), [allTrades, mode]);
+  // Evals view: trades not on a funded account (evals, personal, no account). Funded view: trades on a funded account.
+  // A trade copied to both kinds shows in both; "No trade day" entries show in both.
+  const fundedIds = useMemo(() => new Set(accounts.filter((a) => a.kind === 'funded').map((a) => a.id)), [accounts]);
+  const inScope = useCallback((t, sc) => {
+    if (t.noTrade) return true;
+    const ids = t.accounts || [];
+    return sc === 'funded' ? ids.some((x) => fundedIds.has(x)) : !ids.length || ids.some((x) => !fundedIds.has(x));
+  }, [fundedIds]);
+  const scoped = useMemo(() => trades.filter((t) => inScope(t, scope)), [trades, scope, inScope]);
+  const scopeAccounts = useMemo(() => accounts.filter((a) => (scope === 'funded' ? a.kind === 'funded' : a.kind !== 'funded')), [accounts, scope]);
 
   const value = {
     api, user, booting, waking, theme, setTheme, toggleTheme, trades, allTrades, accounts, mode, setMode, hidePnl, toggleHide,
+    scope, setScope, scoped, inScope, fundedIds, scopeAccounts, track, usdInr: user?.settings?.finance?.usdInr || 94.4,
     signIn, signInToken, signOut, updateUser, loadData, saveTrade, deleteTrade, importTrades,
     addAccounts, updateAccount, removeAccount, notify, toast, modal,
     openModal: (type, props = {}) => setModal({ type, props }), closeModal: () => setModal(null),

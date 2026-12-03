@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { LayoutGrid, BookOpen, Target, BarChart3, Building2, NotebookPen, GraduationCap, Leaf, FileDown, Activity, LineChart, Newspaper, Gem, Sigma, Monitor, Users, HandCoins, Wallet, HeartPulse, Sun, Moon, ChevronsLeft, ChevronsRight, ChevronDown, Settings, KeyRound, Plus, Pencil, ArrowUpRight, ArrowDownRight, ShieldAlert, LogOut, SlidersHorizontal, LayoutDashboard, Check, RotateCcw } from 'lucide-react';
+import { LayoutGrid, BookOpen, Target, BarChart3, Building2, NotebookPen, GraduationCap, Leaf, FileDown, Activity, LineChart, Newspaper, Gem, Sigma, Monitor, Users, HandCoins, Wallet, HeartPulse, Sun, Moon, ChevronsLeft, ChevronsRight, Trophy, ChevronDown, Settings, KeyRound, Plus, Pencil, ArrowUpRight, ArrowDownRight, ShieldAlert, LogOut, SlidersHorizontal, LayoutDashboard, Check, RotateCcw } from 'lucide-react';
 import { useApp } from '../store/AppContext.jsx';
 import { Logo, Seg, Toggle, Money, Dialog, Field, Toast, SymbolIcon, ease } from './ui.jsx';
 import { cls, initials, money, usd, kfmt } from '../lib/format.js';
@@ -14,6 +14,8 @@ import WeekTicker from './WeekTicker.jsx';
 import AutoPass from './AutoPass.jsx';
 import QuotePop from './QuotePop.jsx';
 import { LayoutEdit, useResetLayout } from './Board.jsx';
+import { ScopeSwitch } from './Scope.jsx';
+import { DuePayouts } from '../features/PayoutsPlus.jsx';
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutGrid, end: true },
@@ -22,6 +24,7 @@ const NAV = [
   { to: '/strategy', label: 'Strategy', icon: Target },
   { to: '/analytics', label: 'Analytics', icon: BarChart3 },
   { to: '/propfirm', label: 'Propfirm', icon: Building2 },
+  { to: '/leaderboard', label: 'Leaderboard', icon: Trophy },
   { to: '/options', label: 'Options', icon: Activity, perm: 'options' },
   { to: '/stocks', label: 'Stocks', icon: LineChart, perm: 'stocks' },
   { to: '/goldbach', label: 'Goldbach', icon: Gem, perm: 'goldbach' },
@@ -60,6 +63,9 @@ export const boardIdFor = (path) => (path.split('/')[1] || 'dashboard');
 
 export default function Layout() {
   const { user, mode, setMode, openModal, api, settings, isAdmin, isSuper, can, canTerminal, notify } = useApp();
+  const { track } = useApp();
+  const pageKey = useLocation().pathname.split('/')[1] || 'dashboard';
+  useEffect(() => { track(pageKey); }, [pageKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const showNav = (n) => !n.perm || (n.perm === 'super' ? isSuper : can(n.perm));
   const loc = useLocation();
   const navigate = useNavigate();
@@ -108,8 +114,9 @@ export default function Layout() {
             </NavLink>
           ))}
         </nav>
-        {canTerminal && <button className="btn sm top-term" onClick={() => navigate('/terminal')} title="Switch to the Terminal: live markets, macro, research"><Monitor size={15} /> Terminal</button>}
-        {can('calm') && <NavLink to="/calm" className={({ isActive }) => cls('btn sm top-calm', isActive && 'primary')} title="Mind Calm"><Leaf size={15} /> Calm</NavLink>}
+        <ScopeSwitch />
+        {canTerminal && <button className="btn sm top-term" onClick={() => navigate('/terminal')} title="Switch to the Terminal: live markets, macro, research"><Monitor size={15} /> <span className="lbl-t">Terminal</span></button>}
+        {can('calm') && <NavLink to="/calm" className={({ isActive }) => cls('btn sm top-calm', isActive && 'primary')} title="Mind Calm"><Leaf size={15} /> <span className="lbl-c">Calm</span></NavLink>}
         <button className="btn sm top-quick" onClick={() => openModal('quick')} title="Quick log (Q)"><Plus size={15} /> Quick log</button>
         <button className={cls('icon-btn top-layout', editing && 'on')} onClick={() => setEditing((v) => !v)} title="Customize layout: drag and resize the blocks on this page" aria-pressed={editing}><LayoutDashboard size={17} /></button>
         <ThemeToggle />
@@ -146,6 +153,7 @@ export default function Layout() {
       <AutoPass />
       <Modals />
       <DailyNudge />
+      <DuePayouts />
       <CoachDock />
       <QuotePop />
       <Toast />
@@ -218,11 +226,11 @@ function TabBar() {
 }
 
 function Desk({ open, toggle }) {
-  const { accounts, allTrades, openModal, user, trades, updateUser } = useApp();
+  const { scopeAccounts, scope, allTrades, openModal, user, trades, updateUser } = useApp();
   const nav = useNavigate();
   const g = user.settings?.guardrails || {};
   const rulesOn = [g.dailyLossLimit > 0, g.maxTradesPerDay > 0].filter(Boolean).length;
-  const active = accounts.filter((a) => a.status === 'active');
+  const active = scopeAccounts.filter((a) => a.status === 'active');
   const td = trades.filter((t) => t.date === today() && !t.noTrade);
   const dayPnl = td.reduce((s, t) => s + (t.pnl || 0), 0);
   if (!open) return <aside className="desk collapsed"><button className="icon-btn" style={{ margin: '14px 5px' }} onClick={toggle}><ChevronsRight size={16} /></button></aside>;
@@ -231,11 +239,13 @@ function Desk({ open, toggle }) {
       <div className="desk-inner">
         <div className="row between"><span className="eyebrow">Desk</span><button className="icon-btn" onClick={toggle}><ChevronsLeft size={16} /></button></div>
         <div className="row between" style={{ margin: '18px 0 12px' }}>
-          <span className="eyebrow">Accounts</span>
+          <span className="eyebrow">{scope === 'funded' ? 'Funded accounts' : 'Accounts'}</span>
           <button className="row muted" style={{ fontSize: 12, gap: 4 }} onClick={() => openModal('addAccount')}>{active.length} · Open <Plus size={13} /></button>
         </div>
         {active.length === 0 ? (
-          <p className="muted" style={{ textAlign: 'center', lineHeight: 1.6 }}>No accounts yet. <button style={{ textDecoration: 'underline' }} onClick={() => nav('/propfirm')}>Pick a firm</button> to add one.</p>
+          scope === 'funded'
+            ? <p className="muted" style={{ textAlign: 'center', lineHeight: 1.6 }}>No active funded accounts. Passed evaluations show up here.</p>
+            : <p className="muted" style={{ textAlign: 'center', lineHeight: 1.6 }}>No accounts yet. <button style={{ textDecoration: 'underline' }} onClick={() => nav('/propfirm')}>Pick a firm</button> to add one.</p>
         ) : (
           <AnimatePresence initial={false}>
             {active.map((a) => {

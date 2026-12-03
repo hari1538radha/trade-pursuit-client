@@ -7,6 +7,7 @@ import { sampleSnapshot, sampleStream, sampleHistory, sampleTerminalMacro, sampl
 import { setToken, getToken } from './http.js';
 import { fetchNewsDirect } from './news.js';
 import { ymd, addDays, parseYmd } from '../lib/dates.js';
+import { leaderboard as leaderboardCalc } from '../lib/leaderboard.js';
 import { UNDERLYINGS, normalizeChain, chainStats, marketOpen, tickDelta } from '../lib/market/options.js';
 const demoLive = new Map(); const demoTicks = [];
 const pkey = (kind) => ({ 'money/entries': 'entries', 'money/emis': 'emis', 'money/holdings': 'holdings', 'props/purchases': 'purchases', 'props/payouts': 'payouts' }[kind] || kind);
@@ -33,6 +34,17 @@ function seedPersonal() {
   db.personal.emis ||= [];
   db.personal.emis.push({ id: id(), user: u.id, name: 'Bike loan', lender: 'Sample bank', amount: 3450, dueDay: 5, start: ymS(9), months: 24, paid: [9, 8, 7, 6, 5, 4, 3, 2, 1].map(ymS), note: '' });
   db.personal.emis.push({ id: id(), user: u.id, name: 'Phone EMI', lender: 'Card EMI', amount: 2100, dueDay: 12, start: ymS(4), months: 12, paid: [4, 3, 2, 1].map(ymS), note: '' });
+  // Sample prop purchases, payouts and upcoming payouts (one already due, so the "did it arrive?" prompt shows)
+  db.personal.purchases ||= []; db.personal.payouts ||= []; db.personal['props/upcoming'] ||= [];
+  const firms = [['Funding Pips', 59, '5K 2 Step'], ['Funding Pips', 349, '50K 2 Step'], ['FTMO', 540, '100K Challenge'], ['The5ers', 95, '10K Bootcamp'], ['Funding Pips', 59, '5K 2 Step']];
+  [170, 140, 120, 95, 80, 62, 50, 41, 33, 20, 12].forEach((n, i) => { const [firm, fee, program] = firms[i % firms.length]; db.personal.purchases.push({ id: id(), user: u.id, date: day(n), firm, fee, program, status: i % 4 === 1 ? 'funded' : i % 3 === 0 ? 'failed' : 'passed', note: '' }); });
+  [[110, 'Funding Pips', 640], [74, 'FTMO', 1850], [44, 'Funding Pips', 920], [16, 'The5ers', 410]].forEach(([n, firm, net]) => db.personal.payouts.push({ id: id(), user: u.id, date: day(n), firm, gross: net, fee: 0, net, note: '' }));
+  db.personal['props/upcoming'].push(
+    { id: id(), user: u.id, date: day(1), firstDate: day(1), firm: 'Funding Pips', expected: 780, split: 80, method: 'Rise', status: 'pending', note: 'Sample' },
+    { id: id(), user: u.id, date: day(-9), firstDate: day(-9), firm: 'FTMO', expected: 1200, split: 90, method: 'Bank', status: 'pending', note: 'Sample' },
+    { id: id(), user: u.id, date: day(40), firstDate: day(42), firm: 'Funding Pips', expected: 900, split: 80, method: 'Rise', status: 'received', received: 920, receivedAt: day(44), note: 'Sample' },
+    { id: id(), user: u.id, date: day(60), firstDate: day(60), firm: 'The5ers', expected: 500, split: 80, method: 'Crypto', status: 'denied', reason: 'Consistency rule', note: 'Sample' },
+  );
   db.personal.days ||= [];
   for (let n = 21; n >= 1; n--) {
     db.personal.days.push({ id: id(), user: u.id, date: day(n), habits: { wake: r() > 0.25, gym: r() > 0.4, read: r() > 0.5, journal: r() > 0.3, nojunk: r() > 0.35 }, sleep: +(5.5 + r() * 3).toFixed(1), workout: r() > 0.4 ? Math.round(30 + r() * 40) : 0, steps: Math.round(4000 + r() * 7000), water: +(1.5 + r() * 2).toFixed(1), meditation: r() > 0.5 ? 10 : 0, screen: +(2 + r() * 4).toFixed(1), mood: 2 + Math.round(r() * 3), energy: 2 + Math.round(r() * 3), weight: +(78.4 - (21 - n) * 0.06 + (r() - 0.5) * 0.5).toFixed(1), calories: Math.round(1900 + r() * 700), protein: Math.round(80 + r() * 60), junk: r() > 0.7, meals: { breakfast: 'Oats, eggs', lunch: 'Rice, dal, chicken', dinner: 'Chapati, paneer', snacks: r() > 0.7 ? 'Chips' : 'Fruit' } });
@@ -572,17 +584,57 @@ export const demoApi = {
       }
     }
     me().role = 'superadmin'; // the preview signs you in as the owner (super admin)
+    me().settings.country = 'IN';
     // Two sample friends (normal users) so the admin Traders page has people to show
     const mine = db.trades.filter((t) => t.user === uid);
     [['priya_fx', 'Priya', 0.8], ['rahul.nq', 'Rahul', 1.35]].forEach(([uname, dname, k], fi) => {
       if (db.users.some((x) => x.username === uname)) return;
       const f = newUser(uname, 'x', dname); f.role = fi ? 'admin' : 'user'; if (fi) { f.perms = ['terminal:GLOBE', 'terminal:MON', 'terminal:HEAT', 'terminal:CHART', 'terminal:EQ', 'notes', 'levels']; f.accessLevel = null; } db.users.push(f);
-      const acc = { ...fp, id: id(), user: f.id, name: fi ? 'Apex 50K' : 'FTMO 100K', firmName: fi ? 'Apex Trader Funding' : 'FTMO', size: fi ? 50000 : 100000 };
+      f.settings.country = fi ? 'IN' : 'GB';
+      const acc = { ...fp, id: id(), user: f.id, name: fi ? 'Apex 50K' : 'FTMO 100K', firmName: fi ? 'Apex Trader Funding' : 'FTMO', size: fi ? 50000 : 100000,
+        kind: 'funded', phase: 'Funded', purchasedAt: addDays(ymd(), -(140 + fi * 90)), payouts: fi ? [{ amount: 2400, date: addDays(ymd(), -20) }, { amount: 1800, date: addDays(ymd(), -5) }] : [{ amount: 3100, date: addDays(ymd(), -9) }] };
       db.accounts.push(acc);
       let s2 = 31 + fi * 17; const r2 = () => ((s2 = (s2 * 16807) % 2147483647) / 2147483647);
       for (const t of mine) if (r2() < 0.8) db.trades.push({ ...t, id: id(), user: f.id, accounts: [acc.id], pnl: Math.round(t.pnl * k * (0.6 + r2() * 0.8) - (t.followedPlan ? 0 : 60 * k)) });
     });
+    // Sample usage log (last 21 days) so the Admins page heatmaps have something to show
+    db.activity ||= [];
+    const feats = ['dashboard', 'journal', 'analytics', 'quick-log', 'payouts', 'terminal', 'strategy', 'leaderboard', 'propfirm'];
+    let s3 = 11; const r3 = () => ((s3 = (s3 * 16807) % 2147483647) / 2147483647);
+    for (const u of db.users) for (let n = 20; n >= 0; n--) {
+      if (r3() < 0.25) continue;
+      const row = { user: u.id, day: addDays(ymd(), -n), visits: 1 + Math.floor(r3() * 5), signIns: r3() < 0.15 ? 1 : 0, features: {}, hours: Array(24).fill(0) };
+      for (const k of feats) if (r3() < 0.6) row.features[k] = 1 + Math.floor(r3() * (k === 'dashboard' || k === 'quick-log' ? 9 : 4));
+      for (let h = 0; h < 6; h++) row.hours[[9, 10, 13, 14, 19, 21][Math.floor(r3() * 6)]] += 1 + Math.floor(r3() * 3);
+      db.activity.push(row);
+    }
     save();
     return { token };
+  },
+  activity: {
+    async log({ type, day, hour, feature }) {
+      const uid = getToken(); if (!uid) return { ok: true };
+      db.activity ||= [];
+      let row = db.activity.find((x) => x.user === uid && x.day === day);
+      if (!row) { row = { user: uid, day, visits: 0, signIns: 0, features: {}, hours: Array(24).fill(0) }; db.activity.push(row); }
+      row.hours[hour] = (row.hours[hour] || 0) + 1;
+      if (type === 'visit') row.visits++;
+      if (type === 'signin') row.signIns++;
+      if (type === 'feature' && feature) row.features[feature] = (row.features[feature] || 0) + 1;
+      save(); return { ok: true };
+    },
+    async summary(days = 30) {
+      if (me().role !== 'superadmin') throw fail(403, 'Only the super admin can do this');
+      const from = addDays(ymd(), -days);
+      const rows = (db.activity || []).filter((x) => x.day >= from);
+      return wait({ from, days, rows, users: db.users.filter((u) => rows.some((x) => x.user === u.id)).map((u) => ({ id: u.id, username: u.username, displayName: u.displayName, role: u.role || 'user' })) });
+    },
+  },
+  leaderboard: {
+    async get(query = {}) {
+      me();
+      const users = db.users.map((u) => ({ id: u.id, displayName: u.displayName, role: u.role || 'user', country: u.settings?.country || '' }));
+      return wait(leaderboardCalc({ accounts: db.accounts.filter((a) => a.kind === 'funded'), trades: db.trades.filter((t) => !t.noTrade && (t.mode || 'live') === 'live'), users, me: getToken(), query }));
+    },
   },
 };

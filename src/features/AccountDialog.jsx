@@ -15,7 +15,7 @@ export default function AccountDialog({ open, onClose, id }) {
   const [edit, setEdit] = useState(null);
   const [pay, setPay] = useState({ amount: '', date: today() });
   useEffect(() => {
-    if (a) setEdit({ name: a.name, firmName: a.firmName || '', size: a.size, phase: a.phase, kind: a.kind, paid: a.paid ?? 0, purchasedAt: a.purchasedAt || (a.createdAt || '').slice(0, 10), ...a.rules });
+    if (a) setEdit({ name: a.name, firmName: a.firmName || '', size: a.size, phase: a.phase, kind: a.kind, paid: a.paid ?? 0, purchasedAt: a.purchasedAt || (a.createdAt || '').slice(0, 10), ...a.rules, payoutEvery: a.payoutEvery ?? '', minPayout: a.minPayout ?? '', split: a.split ?? '' });
     setPay({ amount: '', date: today() });
   }, [id, open]); // eslint-disable-line
   if (!a || !edit) return <Dialog open={open} onClose={onClose} />;
@@ -29,6 +29,7 @@ export default function AccountDialog({ open, onClose, id }) {
     await updateAccount(a.id, {
       name: edit.name, firmName: edit.firmName, size: n(edit.size), phase: edit.kind === 'funded' ? 'Funded' : edit.phase, kind: edit.kind,
       paid: n(edit.paid) || 0, purchasedAt: edit.purchasedAt || undefined,
+      ...(edit.kind === 'funded' && { payoutEvery: n(edit.payoutEvery), minPayout: n(edit.minPayout), split: n(edit.split) }),
       rules: { profitTarget: n(edit.profitTarget), maxLoss: n(edit.maxLoss), maxLossType: edit.maxLossType, dailyLoss: n(edit.dailyLoss), minDays: n(edit.minDays) || 0, minTrades: n(edit.minTrades) || 0, consistency: edit.consistency || null },
     });
     notify('Account saved');
@@ -104,7 +105,18 @@ export default function AccountDialog({ open, onClose, id }) {
         <Field label="Min trading days"><input className="input" value={edit.minDays ?? ''} onChange={set('minDays')} /></Field>
         <Field label="Min trades"><input className="input" value={edit.minTrades ?? ''} onChange={set('minTrades')} /></Field>
         <Field label="Max loss type"><Seg options={['Static', 'EOD trailing', 'Intraday trailing']} value={edit.maxLossType || 'Static'} onChange={set('maxLossType')} /></Field>
+        <Field label="Consistency rule" hint="e.g. 40% = best day can be at most 40% of profit"><input className="input" value={edit.consistency || ''} placeholder="None" onChange={set('consistency')} /></Field>
       </div>
+      {edit.kind === 'funded' && (
+        <>
+          <b style={{ display: 'block', marginTop: 16 }}>Payout terms</b>
+          <div className="fgrid" style={{ marginTop: 10 }}>
+            <Field label="Payout every (days)"><input className="input" inputMode="numeric" placeholder="14" value={edit.payoutEvery ?? ''} onChange={set('payoutEvery')} /></Field>
+            <Field label="Minimum payout ($)"><input className="input" inputMode="decimal" placeholder="None" value={edit.minPayout ?? ''} onChange={set('minPayout')} /></Field>
+            <Field label="Your profit split (%)"><input className="input" inputMode="decimal" placeholder="80" value={edit.split ?? ''} onChange={set('split')} /></Field>
+          </div>
+        </>
+      )}
       <button className="btn primary" style={{ width: '100%', marginTop: 14 }} onClick={save}>Save changes</button>
 
       {a.kind === 'funded' && (

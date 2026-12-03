@@ -6,7 +6,7 @@ import { periodsFor, buildReport } from '../lib/report.js';
 import { summary, real } from '../lib/stats.js';
 
 export default function ReportDialog({ open, onClose, kind: initialKind }) {
-  const { trades, user, breakEven, mode, notify } = useApp();
+  const { scoped: trades, user, breakEven, mode, notify } = useApp();
   const [kind, setKind] = useState(initialKind || 'week');
   useEffect(() => { if (open) { setKind(initialKind || 'week'); setIdx(0); } }, [open, initialKind]); // eslint-disable-line
   const periods = useMemo(() => periodsFor(kind, kind === 'week' ? 12 : 12), [kind]);

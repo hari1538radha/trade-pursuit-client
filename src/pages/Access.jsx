@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { KeyRound, ShieldCheck, Crown, User as UserIcon, Search, ChevronDown, ChevronRight, Monitor, BookOpen, Trash2, Check, RotateCcw } from 'lucide-react';
 import { useApp } from '../store/AppContext.jsx';
+import ActivityLog from '../features/ActivityLog.jsx';
 import { Reveal } from '../components/ui.jsx';
 import { cls } from '../lib/format.js';
 import { JOURNAL_PERMS, TERMINAL_GROUPS, LEVELS, ALL_PERMS } from '../lib/access.js';
@@ -56,6 +57,8 @@ export default function Access() {
           <Reveal key={l} className="card stat" style={{ padding: 16 }}><div className="label">{l}</div><div className="val" style={{ fontSize: 22, marginTop: 8 }}>{v}</div></Reveal>
         ))}
       </div>
+
+      <ActivityLog />
 
       {copies && (copies.purchases > 0 || copies.payouts > 0) && (
         <Reveal className="card" style={{ marginTop: 16, borderColor: 'var(--red)', display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>

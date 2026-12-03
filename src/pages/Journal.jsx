@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Zap, Plus, Search, LayoutGrid, List, Filter, X, Eye, EyeOff, FileDown } from 'lucide-react';
 import { useApp } from '../store/AppContext.jsx';
+import { ScopeTag } from '../components/Scope.jsx';
 import { Money, Reveal, Seg, Empty } from '../components/ui.jsx';
 import TradeCard from '../components/TradeCard.jsx';
 import { summary, byDay, tradeScore } from '../lib/stats.js';
@@ -12,7 +13,7 @@ import { toCSV, download } from '../lib/csv.js';
 import Board from '../components/Board.jsx';
 
 export default function Journal() {
-  const { trades, accounts, openModal, breakEven, hidePnl, toggleHide } = useApp();
+  const { scoped: trades, scopeAccounts: accounts, openModal, breakEven, hidePnl, toggleHide } = useApp();
   const [params, setParams] = useSearchParams();
   const [view, setView] = useState('Trades');
   const [layout, setLayout] = useState(() => localStorage.getItem('edgelog.layout') || 'grid');
@@ -40,7 +41,7 @@ export default function Journal() {
   return (
     <Board id="journal" className="page">
       <div data-fixed className="page-head row between wrap" style={{ gap: 12 }}>
-        <div><h1 style={{ margin: 0, fontSize: 26, fontWeight: 600 }}>Trade Journal</h1><div className="muted">{trades.filter((t) => !t.noTrade).length} trades logged</div></div>
+        <div><h1 style={{ margin: 0, fontSize: 26, fontWeight: 600, gap: 10 }} className="row">Trade Journal <ScopeTag /></h1><div className="muted">{trades.filter((t) => !t.noTrade).length} trades logged</div></div>
         <Seg options={['Trades', 'Daily', 'Weekly']} value={view} onChange={setView} />
         <div className="row"><button className="btn" onClick={() => openModal('quick')}><Zap size={16} /> Quick Log</button><button className="btn primary" onClick={() => openModal('log')}><Plus size={16} /> Log Trade</button></div>
       </div>

@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { User, ListChecks, Tags, ShieldAlert, Scale, Database, Lock, LogOut, X, Plus, Palette, Check, Upload, Ban } from 'lucide-react';
 import { compressImage } from '../lib/image.js';
 import { Seg } from '../components/ui.jsx';
+import { flag } from '../pages/Leaderboard.jsx';
 import { useApp } from '../store/AppContext.jsx';
 import { Field, Toggle, ease } from '../components/ui.jsx';
 import { cls, initials } from '../lib/format.js';
@@ -67,16 +68,26 @@ export default function Settings({ open, onClose, tab: initial }) {
   );
 }
 
+const COUNTRIES = [['IN', 'India'], ['AE', 'UAE'], ['GB', 'United Kingdom'], ['US', 'United States'], ['SG', 'Singapore'], ['MY', 'Malaysia'], ['LK', 'Sri Lanka'], ['NP', 'Nepal'], ['BD', 'Bangladesh'], ['PK', 'Pakistan'], ['SA', 'Saudi Arabia'], ['QA', 'Qatar'], ['DE', 'Germany'], ['FR', 'France'], ['NL', 'Netherlands'], ['CA', 'Canada'], ['AU', 'Australia'], ['NZ', 'New Zealand'], ['ZA', 'South Africa'], ['NG', 'Nigeria'], ['KE', 'Kenya'], ['ID', 'Indonesia'], ['TH', 'Thailand'], ['PH', 'Philippines'], ['VN', 'Vietnam'], ['JP', 'Japan'], ['HK', 'Hong Kong'], ['TR', 'Türkiye'], ['IT', 'Italy'], ['ES', 'Spain']];
+
 function Profile() {
   const { user, updateUser, notify } = useApp();
   const [f, setF] = useState({ displayName: user.displayName, bio: user.bio || '' });
+  const [country, setCountry] = useState(user.settings?.country || '');
   return (
     <div className="col" style={{ gap: 16, maxWidth: 520 }}>
       <Field label="Display name"><input className="input" value={f.displayName} onChange={(e) => setF({ ...f, displayName: e.target.value })} /></Field>
       <Field label="Username" hint="Friends use this to find you. It can't be changed."><input className="input" value={'@' + user.username} disabled /></Field>
       <Field label="Bio"><textarea className="textarea" value={f.bio} maxLength={200} onChange={(e) => setF({ ...f, bio: e.target.value })} placeholder="NQ scalper. NY AM only." /></Field>
-      <button className="btn primary" onClick={async () => { await updateUser(f); notify('Profile saved'); }}>Save</button>
-      <p className="dim" style={{ fontSize: 13 }}>Every journal number is self-reported and private to you.</p>
+      <Field label="Country" hint="Shows as a flag next to your name on the leaderboard">
+        <select className="select" value={country} onChange={(e) => setCountry(e.target.value)}>
+          <option value="">Not set</option>
+          {COUNTRIES.map(([c, n]) => <option key={c} value={c}>{flag(c)} {n}</option>)}
+        </select>
+      </Field>
+      <button className="btn primary" onClick={async () => { await updateUser({ ...f, settings: { country: country || null } }); notify('Profile saved'); }}>Save</button>
+      <p className="dim" style={{ fontSize: 13 }}>Every journal number is self-reported and private to you, except funded-account results, which appear on the leaderboard under your first name and last initial.</p>
+      <p className="dim" style={{ fontSize: 13 }}>Your visits and the pages you open are recorded for 90 days so the app owner can see which features get used.</p>
     </div>
   );
 }

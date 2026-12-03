@@ -10,13 +10,15 @@ import ExecutionStats from '../components/ExecutionStats.jsx';
 import RangeCheck from '../components/RangeCheck.jsx';
 import PremarketCard from '../components/PremarketCard.jsx';
 import Board from '../components/Board.jsx';
+import { FundedPanel, FundedStrip, ScopeTag } from '../components/Scope.jsx';
+import { OutlookCard, WeekPlan } from '../components/Insights.jsx';
 import { summary, cumulative, real } from '../lib/stats.js';
 import { longDate, today, weekStart, dayMonth, addDays } from '../lib/dates.js';
 import { money } from '../lib/format.js';
 import { useState } from 'react';
 
 export default function Dashboard() {
-  const { trades, breakEven, openModal, hidePnl, toggleHide, user, updateUser, notify } = useApp();
+  const { scoped: trades, trades: modeTrades, scope, breakEven, openModal, hidePnl, toggleHide, user, updateUser, notify } = useApp();
   const nav = useNavigate();
   const s = useMemo(() => summary(trades, breakEven), [trades, breakEven]);
   const cum = useMemo(() => cumulative(trades), [trades]);
@@ -28,11 +30,13 @@ export default function Dashboard() {
   return (
     <Board id="dashboard" className="page">
       <div className="row between page-head" data-fixed>
-        <div><h1 className="page-title">Dashboard</h1><div className="muted">{longDate(today())}</div></div>
+        <div><h1 className="page-title row" style={{ gap: 10 }}>Dashboard <ScopeTag /></h1><div className="muted">{longDate(today())}</div></div>
         <div className="row"><button className="btn sm" onClick={() => openModal('quick')}><Plus size={14} /> Quick log</button><button className="btn sm primary" onClick={() => openModal('log')}><Plus size={14} /> Log trade</button></div>
       </div>
 
       <PremarketCard data-blk="premarket" />
+
+      {scope === 'funded' ? <FundedPanel data-blk="funded" style={{ marginTop: 22 }} /> : <FundedStrip data-blk="funded-strip" style={{ marginTop: 22 }} />}
 
       {s.count === 0 && (
         <Reveal data-blk="first" className="banner" style={{ marginTop: 22 }}>
@@ -42,10 +46,15 @@ export default function Dashboard() {
         </Reveal>
       )}
 
+      <>
+        <OutlookCard data-blk="outlook" data-span={7} style={{ marginTop: 14 }} />
+        <WeekPlan data-blk="weekplan" data-span={5} style={{ marginTop: 14 }} />
+      </>
+
       <div data-blk="range"><RangeCheck /></div>
 
       <div data-blk="hero" className="hero card" style={{ textAlign: 'center' }}>
-        <div className="eyebrow">Total P&amp;L</div>
+        <div className="eyebrow">Total P&amp;L · {scope === 'funded' ? 'Funded accounts' : 'Evals'}</div>
         <motion.div initial={{ scale: 0.92, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 0.8 }} className="hero-num">
           {hidePnl ? '$•••' : <CountUp value={s.total} format={(n) => money(n, { cents: false })} />}
         </motion.div>
@@ -102,8 +111,8 @@ export default function Dashboard() {
 
       <Reveal data-blk="calendar" className="card">
         <h3>P&amp;L calendar</h3>
-        <div className="sub" style={{ marginBottom: 14 }}>Click a day to see its trades</div>
-        <Calendar trades={trades} onDay={(d) => nav(`/journal?date=${d}`)} />
+        <div className="sub" style={{ marginBottom: 14 }}>Evals and funded accounts kept apart · click a day to see its trades</div>
+        <Calendar split trades={modeTrades} onDay={(d) => nav(`/journal?date=${d}`)} />
       </Reveal>
     </Board>
   );

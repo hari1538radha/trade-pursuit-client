@@ -10,7 +10,7 @@ const money = (n) => `${n < 0 ? '-' : '+'}$${Math.abs(Math.round(n)).toLocaleStr
  * Click it for the full card (the coach also shows that card once a day).
  */
 export default function WeekTicker() {
-  const { trades, breakEven, settings } = useApp();
+  const { scoped: trades, breakEven, settings } = useApp();
   const week = useMemo(() => weekWorst(trades, { be: breakEven, donts: settings.donts || [] }), [trades, breakEven, settings.donts]);
   const setOpen = () => window.dispatchEvent(new Event('tp-brief')); // the coach opens the full card
 
