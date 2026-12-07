@@ -6,6 +6,8 @@ import { Seg, Reveal, Dialog, Field } from '../components/ui.jsx';
 import { propAnalysis, fmtUsd, ymdOf } from '../lib/personal.js';
 import { kfmt } from '../lib/format.js';
 import Board from '../components/Board.jsx';
+import RoiPeriods from '../features/RoiPeriods.jsx';
+import { CHARGES, chargesTotal, chargesLabel, cleanCharges, netOf } from '../lib/charges.js';
 import { UpcomingCard, PayoutInsights, useUpcoming } from '../features/PayoutsPlus.jsx';
 
 /**
@@ -25,7 +27,7 @@ function syncedRows(accounts, buys, pays) {
     }
     for (const [i, p] of (a.payouts || []).entries()) {
       if (havePay.has(key(p.date, a.firmName, p.amount))) continue;
-      sPays.push({ id: `acc-${a.id}-${i}`, accountId: a.id, synced: true, date: p.date, firm: a.firmName || 'Other', gross: p.amount, fee: 0, net: p.amount, account: a.name });
+      sPays.push({ id: `acc-${a.id}-${i}`, accountId: a.id, synced: true, date: p.date, firm: a.firmName || 'Other', gross: p.gross ?? p.amount, fee: chargesTotal(p.charges), charges: p.charges, net: p.amount, account: a.name });
     }
   }
   return { sBuys, sPays };
@@ -57,6 +59,8 @@ export default function Payouts() {
   const allPays = useMemo(() => [...pays, ...synced.sPays].sort((x, y) => y.date.localeCompare(x.date)), [pays, synced]);
   const a = useMemo(() => propAnalysis(allBuys, allPays), [allBuys, allPays]);
   const firms = ['All', ...new Set([...allBuys, ...allPays].map((x) => x.firm))];
+  // Rise / bank / other across every payout that has the split (older rows only have a total)
+  const chargeSplit = useMemo(() => Object.fromEntries(CHARGES.map(([k]) => [k, allPays.reduce((s, p) => s + (+p.charges?.[k] || 0), 0)])), [allPays]);
   const openRow = (kind, x) => (x.synced ? openModal('account', { id: x.accountId }) : setEdit({ kind, item: x }));
 
   // The owner's Oct 2026 review lives on the server and only the super admin can import it
@@ -94,7 +98,7 @@ export default function Payouts() {
           {isSuper && <button className="btn sm" onClick={importSeed} title="Adds the purchases and payouts from your Oct 2026 review; rows already here are skipped"><Upload size={14} /> Import Oct 2026 review</button>}
           <button className="btn sm" onClick={() => setCsv(true)} title="Paste or upload a CSV of your own purchases and payouts"><FileSpreadsheet size={14} /> Import CSV</button>
           <button className="btn sm" onClick={() => setEdit({ kind: 'props/purchases', item: { date: ymdOf(), firm: '', fee: '', status: 'active' } })}><Plus size={14} /> Purchase</button>
-          <button className="btn sm primary" onClick={() => setEdit({ kind: 'props/payouts', item: { date: ymdOf(), firm: '', gross: '', fee: 0, net: '' } })}><Plus size={14} /> Payout</button>
+          <button className="btn sm primary" onClick={() => setEdit({ kind: 'props/payouts', item: { date: ymdOf(), firm: '', gross: '', fee: 0, net: '', charges: {} } })}><Plus size={14} /> Payout</button>
         </div>
       </div>
 
@@ -110,7 +114,7 @@ export default function Payouts() {
             <p className="muted">Add each prop-firm account you bought and each payout you received, or import them from a spreadsheet. Your records are yours alone.</p>
             <div className="row" style={{ gap: 8, justifyContent: 'center' }}>
               <button className="btn" onClick={() => setEdit({ kind: 'props/purchases', item: { date: ymdOf(), firm: '', fee: '', status: 'active' } })}><Plus size={15} /> Add a purchase</button>
-              <button className="btn" onClick={() => setEdit({ kind: 'props/payouts', item: { date: ymdOf(), firm: '', gross: '', fee: 0, net: '' } })}><Plus size={15} /> Add a payout</button>
+              <button className="btn" onClick={() => setEdit({ kind: 'props/payouts', item: { date: ymdOf(), firm: '', gross: '', fee: 0, net: '', charges: {} } })}><Plus size={15} /> Add a payout</button>
               <button className="btn primary" onClick={() => setCsv(true)}><FileSpreadsheet size={15} /> Import CSV</button>
             </div>
           </>}
@@ -124,13 +128,15 @@ export default function Payouts() {
               ['Net position', fmtUsd(a.position, true), a.position < 0 ? 'to break even' : 'in profit', a.position < 0 ? RED : GREEN],
               ['Payout ÷ purchase', `${a.ratio.toFixed(1)}%`, `$${(a.ratio / 100).toFixed(2)} back per $1 spent`],
               ['Avg net payout', fmtUsd(a.avgNetPayout), `last 3: ${fmtUsd(a.avgRecent)}`],
-              ['Withdrawal fees', fmtUsd(a.fees), a.gross ? `${((a.fees / a.gross) * 100).toFixed(1)}% of gross` : ''],
+              ['Payout charges', fmtUsd(a.fees), [a.gross ? `${((a.fees / a.gross) * 100).toFixed(1)}% of gross` : '', chargesLabel(chargeSplit, fmtUsd)].filter(Boolean).join(' · ')],
             ].map(([l, v, sub, c]) => (
               <Reveal key={l} className="card stat" style={{ padding: 16 }}><div className="label">{l}</div><div className="val" style={{ fontSize: 24, marginTop: 10, color: c }}>{v}</div>{sub && <div className="foot" style={{ fontSize: 12.5 }}>{sub}</div>}</Reveal>
             ))}
           </div>
 
           <PayoutInsights data-blk="insights2" buys={allBuys} pays={allPays} upcoming={up.items || []} />
+
+          <RoiPeriods data-blk="roi-periods" buys={allBuys} pays={allPays} />
 
           <Reveal className="card" style={{ marginTop: 16 }}>
             <h3 className="row" style={{ margin: 0, fontSize: 17 }}><Lightbulb size={17} /> What the numbers say</h3>
@@ -244,10 +250,10 @@ export default function Payouts() {
                   </>
                 ) : (
                   <>
-                    <thead><tr><th>Date</th><th>Firm</th><th className="r">Gross</th><th className="r">Fee</th><th className="r">Net</th><th>Account</th><th>Ref</th><th>Note</th><th /></tr></thead>
+                    <thead><tr><th>Date</th><th>Firm</th><th className="r">Gross</th><th className="r">Charges</th><th className="r">Net</th><th>Account</th><th>Ref</th><th>Note</th><th /></tr></thead>
                     <tbody>{rows.map((p) => (
                       <tr key={p.id} className="click" onClick={() => openRow('props/payouts', p)}>
-                        <td className="mono">{p.date}</td><td><b>{p.firm}</b>{p.synced && <span className="tag sync" title="From the Propfirm page">synced</span>}</td><td className="r mono">{fmtUsd(p.gross)}</td><td className="r mono">{fmtUsd(p.fee)}</td><td className="r mono pos" style={{ fontWeight: 600 }}>{fmtUsd(p.net)}</td><td className="muted">{p.account || '—'}</td><td className="mono muted">{p.ref || '—'}</td><td className="muted" style={{ whiteSpace: 'normal', minWidth: 200 }}>{p.note || ''}</td><td><Pencil size={13} className="muted" /></td>
+                        <td className="mono">{p.date}</td><td><b>{p.firm}</b>{p.synced && <span className="tag sync" title="From the Propfirm page">synced</span>}</td><td className="r mono">{fmtUsd(p.gross)}</td><td className="r mono" title={chargesLabel(p.charges) || undefined}>{fmtUsd(p.fee)}{p.charges && <span className="dim" style={{ display: 'block', fontSize: 11.5 }}>{chargesLabel(p.charges)}</span>}</td><td className="r mono pos" style={{ fontWeight: 600 }}>{fmtUsd(p.net)}</td><td className="muted">{p.account || '—'}</td><td className="mono muted">{p.ref || '—'}</td><td className="muted" style={{ whiteSpace: 'normal', minWidth: 200 }}>{p.note || ''}</td><td><Pencil size={13} className="muted" /></td>
                       </tr>
                     ))}</tbody>
                   </>
@@ -266,20 +272,30 @@ export default function Payouts() {
 const strip = ({ id, user, createdAt, updatedAt, ...rest }) => {
   const out = { ...rest };
   for (const k of ['fee', 'gross', 'net', 'inr', 'size']) if (k in out) out[k] = out[k] === '' || out[k] == null ? (k === 'inr' || k === 'size' ? null : 0) : Number(out[k]);
+  if ('charges' in out) { out.charges = cleanCharges(out.charges) || null; out.fee = chargesTotal(out.charges); out.net = netOf(out.gross, out.charges); }
   return out;
 };
 
 function EditDialog({ edit, onClose, onSave, onDelete, firms }) {
   const [f, setF] = useState(null);
-  useEffect(() => { setF(edit ? { ...edit.item } : null); }, [edit]);
+  useEffect(() => {
+    if (!edit) return setF(null);
+    const it = { ...edit.item };
+    // Older payouts only have a single fee: show it under "Other" so the split can be fixed
+    if (edit.kind === 'props/payouts') it.charges = it.charges || (it.fee > 0 ? { other: it.fee } : {});
+    setF(it);
+  }, [edit]);
   if (!edit || !f) return null;
   const isBuy = edit.kind === 'props/purchases';
   const set = (k) => (e) => setF((x) => {
     const n = { ...x, [k]: e.target.value };
-    if (!isBuy && (k === 'gross' || k === 'fee') && n.gross !== '') n.net = Math.max(0, Number(n.gross || 0) - Number(n.fee || 0));
+    if (!isBuy && k === 'gross') n.net = netOf(n.gross, n.charges);
     return n;
   });
-  const ok = f.date && f.firm && (isBuy ? f.fee !== '' : f.gross !== '' && f.net !== '');
+  const setC = (k) => (e) => setF((x) => { const charges = { ...x.charges, [k]: e.target.value }; return { ...x, charges, fee: chargesTotal(charges), net: netOf(x.gross, charges) }; });
+  const fees = isBuy ? 0 : chargesTotal(f.charges);
+  const over = !isBuy && f.gross !== '' && fees > Number(f.gross || 0);
+  const ok = f.date && f.firm && (isBuy ? f.fee !== '' : f.gross !== '' && !over);
   return (
     <Dialog open onClose={onClose}>
       <h2 style={{ marginTop: 0, fontSize: 21 }}>{f.id ? 'Edit' : 'Add'} {isBuy ? 'purchase' : 'payout'}</h2>
@@ -296,9 +312,14 @@ function EditDialog({ edit, onClose, onSave, onDelete, firms }) {
           </>
         ) : (
           <>
-            <Field label="Gross (USD)"><input className="input" type="number" inputMode="decimal" value={f.gross} onChange={set('gross')} /></Field>
-            <Field label="Withdrawal fee (USD)"><input className="input" type="number" inputMode="decimal" value={f.fee} onChange={set('fee')} /></Field>
-            <Field label="Net received (USD)"><input className="input" type="number" inputMode="decimal" value={f.net} onChange={set('net')} /></Field>
+            <Field label="Payout amount (USD)" hint="What the firm paid out, before charges"><input className="input" type="number" inputMode="decimal" value={f.gross} onChange={set('gross')} /></Field>
+            <Field label="Net received (USD)" hint="Payout amount − all charges"><div className="input" style={{ fontWeight: 600, color: over ? 'var(--red)' : 'var(--green)' }}>{over ? 'Charges exceed payout' : fmtUsd(f.gross === '' ? 0 : netOf(f.gross, f.charges))}</div></Field>
+            <div style={{ gridColumn: '1 / -1' }}>
+              <div className="muted" style={{ fontSize: 13, marginBottom: 6 }}>Charges by (leave blank if none){fees > 0 && <> · total <b style={{ color: 'var(--text)' }}>{fmtUsd(fees)}</b>{Number(f.gross) > 0 && ` (${((fees / Number(f.gross)) * 100).toFixed(1)}% of payout)`}</>}</div>
+              <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(120px,1fr))', gap: 10 }}>
+                {CHARGES.map(([k, l]) => <Field key={k} label={`${l} (USD)`}><input className="input" type="number" inputMode="decimal" min="0" placeholder="0" value={f.charges?.[k] ?? ''} onChange={setC(k)} /></Field>)}
+              </div>
+            </div>
             <Field label="Account"><input className="input" value={f.account || ''} onChange={set('account')} placeholder="Rise 20996789" /></Field>
             <Field label="Reference"><input className="input" value={f.ref || ''} onChange={set('ref')} /></Field>
           </>
@@ -322,7 +343,7 @@ export function parsePropsCsv(text) {
   const split = (l) => { const out = []; let cur = '', q = false; for (const ch of l) { if (ch === '"') q = !q; else if ((ch === ',' || ch === '\t' || ch === ';') && !q) { out.push(cur.trim()); cur = ''; } else cur += ch; } out.push(cur.trim()); return out; };
   const head = split(rows[0]).map((h) => h.toLowerCase().replace(/[^a-z]/g, ''));
   const col = (names) => head.findIndex((h) => names.includes(h));
-  const ix = { type: col(['type', 'kind']), date: col(['date']), firm: col(['firm', 'propfirm', 'company']), amount: col(['amount', 'fee', 'net', 'usd', 'value']), gross: col(['gross']), wfee: col(['withdrawalfee', 'payoutfee']), program: col(['program', 'size', 'plan']), status: col(['status']), account: col(['account']), note: col(['note', 'notes', 'comment']) };
+  const ix = { type: col(['type', 'kind']), date: col(['date']), firm: col(['firm', 'propfirm', 'company']), amount: col(['amount', 'fee', 'net', 'usd', 'value']), gross: col(['gross']), wfee: col(['withdrawalfee', 'payoutfee']), rise: col(['rise', 'risefee']), bank: col(['bank', 'bankcharges', 'bankfee']), other: col(['other', 'othercharges']), program: col(['program', 'size', 'plan']), status: col(['status']), account: col(['account']), note: col(['note', 'notes', 'comment']) };
   const errors = [];
   if (ix.date < 0 || ix.firm < 0 || ix.amount < 0) return { purchases: [], payouts: [], errors: ['The first row must name the columns, at least: type, date, firm, amount'] };
   const purchases = [], payouts = [];
@@ -333,7 +354,7 @@ export function parsePropsCsv(text) {
     const date = ymd(get('date')), firm = get('firm').slice(0, 60), amt = num(get('amount'));
     const t = get('type').toLowerCase();
     if (!date || !firm || amt == null || amt < 0) { errors.push(`Row ${i + 2}: needs a date (YYYY-MM-DD or DD/MM/YYYY), a firm and an amount`); return; }
-    if (/pay|with|receiv/.test(t)) { const gross = num(get('gross')) ?? amt, fee = num(get('wfee')) ?? Math.max(0, gross - amt); payouts.push({ date, firm, gross, fee, net: amt, account: get('account').slice(0, 60) || undefined, note: get('note').slice(0, 300) || undefined, src: 'CSV import' }); }
+    if (/pay|with|receiv/.test(t)) { const charges = cleanCharges({ rise: num(get('rise')), bank: num(get('bank')), other: num(get('other')) }); const gross = num(get('gross')) ?? (charges ? amt + chargesTotal(charges) : amt), fee = charges ? chargesTotal(charges) : num(get('wfee')) ?? Math.max(0, gross - amt); payouts.push({ date, firm, gross, fee, net: amt, ...(charges && { charges }), account: get('account').slice(0, 60) || undefined, note: get('note').slice(0, 300) || undefined, src: 'CSV import' }); }
     else purchases.push({ date, firm, fee: amt, inr: null, program: get('program').slice(0, 60) || undefined, status: get('status').slice(0, 30) || undefined, note: get('note').slice(0, 300) || undefined, src: 'CSV import' });
   });
   return { purchases, payouts, errors };
@@ -349,7 +370,7 @@ function CsvDialog({ onClose, onDone }) {
   return (
     <Dialog open onClose={onClose}>
       <h2 style={{ marginTop: 0, fontSize: 21 }}>Import your purchases and payouts</h2>
-      <p className="muted" style={{ fontSize: 13.5 }}>A CSV with a header row. Required: <b>type</b> (purchase or payout), <b>date</b>, <b>firm</b>, <b>amount</b> (the fee you paid, or the net you received, in US$). Optional: gross, withdrawal fee, program, status, account, note. Rows already here are skipped.</p>
+      <p className="muted" style={{ fontSize: 13.5 }}>A CSV with a header row. Required: <b>type</b> (purchase or payout), <b>date</b>, <b>firm</b>, <b>amount</b> (the fee you paid, or the net you received, in US$). Optional: gross, rise, bank, other (charges), program, status, account, note. Rows already here are skipped.</p>
       <pre className="mono" style={{ background: 'var(--panel2)', padding: 10, borderRadius: 8, fontSize: 12, overflowX: 'auto' }}>{`type,date,firm,amount,program,note\npurchase,2026-10-02,FundingPips,59,10K 2-Step,\npayout,2026-10-22,FundingPips,480,,first payout`}</pre>
       <input type="file" accept=".csv,.txt,.tsv" onChange={file} style={{ margin: '6px 0 10px' }} />
       <textarea className="input" rows={7} value={text} onChange={(e) => setText(e.target.value)} placeholder="…or paste the rows here" style={{ width: '100%', fontFamily: 'var(--mono, monospace)', fontSize: 12.5 }} />

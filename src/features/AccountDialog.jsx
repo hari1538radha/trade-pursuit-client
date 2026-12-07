@@ -6,17 +6,19 @@ import { Dialog, Field, Seg, Money, ease } from '../components/ui.jsx';
 import { accountMetrics, mergeFirms, nextAccountBody } from '../lib/firms.js';
 import { usd, money } from '../lib/format.js';
 import { today } from '../lib/dates.js';
+import { CHARGES, chargesTotal, chargesLabel, cleanCharges, netOf } from '../lib/charges.js';
 
 const n = (v) => (v === '' || v == null ? null : parseFloat(v));
+const blankPay = () => ({ amount: '', date: today(), rise: '', bank: '', other: '' });
 
 export default function AccountDialog({ open, onClose, id }) {
   const { accounts, allTrades, updateAccount, addAccounts, removeAccount, notify, confirmAsk, settings, openModal } = useApp();
   const a = accounts.find((x) => x.id === id);
   const [edit, setEdit] = useState(null);
-  const [pay, setPay] = useState({ amount: '', date: today() });
+  const [pay, setPay] = useState(blankPay);
   useEffect(() => {
     if (a) setEdit({ name: a.name, firmName: a.firmName || '', size: a.size, phase: a.phase, kind: a.kind, paid: a.paid ?? 0, purchasedAt: a.purchasedAt || (a.createdAt || '').slice(0, 10), ...a.rules, payoutEvery: a.payoutEvery ?? '', minPayout: a.minPayout ?? '', split: a.split ?? '' });
-    setPay({ amount: '', date: today() });
+    setPay(blankPay());
   }, [id, open]); // eslint-disable-line
   if (!a || !edit) return <Dialog open={open} onClose={onClose} />;
   const m = accountMetrics(a, allTrades);
@@ -45,6 +47,21 @@ export default function AccountDialog({ open, onClose, id }) {
   };
   const payouts = a.payouts || [];
   const savePayouts = (list) => updateAccount(a.id, { payouts: list });
+  const paidCharges = payouts.reduce((s, p) => s + chargesTotal(p.charges), 0);
+  // New payout: the amount the firm paid out, less Rise / bank / other charges, is what you received
+  const setP = (k) => (e) => setPay({ ...pay, [k]: e.target.value });
+  const payFees = chargesTotal(pay);
+  const payNet = netOf(pay.amount, pay);
+  const payOver = n(pay.amount) > 0 && payFees > n(pay.amount);
+  const logPayout = async (e) => {
+    e.preventDefault();
+    const gross = n(pay.amount);
+    if (!gross || payOver) return;
+    const charges = cleanCharges(pay);
+    await savePayouts([...payouts, { amount: payNet, date: pay.date || today(), ...(charges && { gross, charges }) }]);
+    setPay(blankPay());
+    notify(charges ? `Payout logged: ${money(payNet, { sign: false })} received after ${money(payFees, { sign: false })} charges` : 'Payout logged');
+  };
   const range = m.failBelow != null && m.targetBal ? (m.balance - m.failBelow) / (m.targetBal - m.failBelow) : null;
   const needTrades = a.rules?.minTrades || 0;
 
@@ -122,22 +139,40 @@ export default function AccountDialog({ open, onClose, id }) {
       {a.kind === 'funded' && (
         <>
           <div className="divider" />
-          <div className="row between"><b>Payouts</b><span className="muted">{money(payouts.reduce((s, p) => s + p.amount, 0))} total</span></div>
+          <div className="row between"><b>Payouts</b><span className="muted">{money(payouts.reduce((s, p) => s + p.amount, 0))} received{paidCharges > 0 && <> · {money(paidCharges, { sign: false })} in charges</>}</span></div>
           {payouts.length > 0 && (
             <div className="col" style={{ gap: 6, marginTop: 10 }}>
-              {payouts.map((p, i) => (
-                <div key={i} className="row list-row">
-                  <input className="input sm" type="date" value={p.date} onChange={(e) => savePayouts(payouts.map((x, j) => (j === i ? { ...x, date: e.target.value } : x)))} />
-                  <input className="input sm grow" inputMode="decimal" defaultValue={p.amount} onBlur={(e) => { const v = n(e.target.value); if (v && v !== p.amount) savePayouts(payouts.map((x, j) => (j === i ? { ...x, amount: v } : x))); }} />
-                  <button className="icon-btn" aria-label="Delete payout" onClick={async () => { if (await confirmAsk(`Delete the ${usd(p.amount)} payout from ${p.date}?`)) savePayouts(payouts.filter((_, j) => j !== i)); }}><Trash2 size={14} /></button>
-                </div>
-              ))}
+              {payouts.map((p, i) => {
+                const fees = chargesTotal(p.charges);
+                return (
+                  <div key={`${i}-${p.amount}`} className="col list-row" style={{ gap: 4 }}>
+                    <div className="row" style={{ gap: 8 }}>
+                      <input className="input sm" type="date" style={{ maxWidth: 170 }} value={p.date} onChange={(e) => savePayouts(payouts.map((x, j) => (j === i ? { ...x, date: e.target.value } : x)))} />
+                      {/* Editing the payout amount keeps its charges and works out the new net */}
+                      <input className="input sm grow" style={{ flex: 1 }} inputMode="decimal" aria-label="Payout amount before charges" defaultValue={p.gross ?? p.amount} onBlur={(e) => { const v = n(e.target.value); if (v && v !== (p.gross ?? p.amount)) savePayouts(payouts.map((x, j) => (j === i ? (fees ? { ...x, gross: v, amount: netOf(v, x.charges) } : { ...x, amount: v }) : x))); }} />
+                      <button className="icon-btn" aria-label="Delete payout" onClick={async () => { if (await confirmAsk(`Delete the ${usd(p.gross ?? p.amount)} payout from ${p.date}?`)) savePayouts(payouts.filter((_, j) => j !== i)); }}><Trash2 size={14} /></button>
+                    </div>
+                    {fees > 0 && <span className="dim" style={{ fontSize: 12.5 }}>− {chargesLabel(p.charges)} = <b style={{ color: 'var(--text)' }}>{money(p.amount, { sign: false })}</b> received</span>}
+                  </div>
+                );
+              })}
             </div>
           )}
-          <form className="row" style={{ marginTop: 10 }} onSubmit={async (e) => { e.preventDefault(); const v = n(pay.amount); if (!v) return; await savePayouts([...payouts, { amount: v, date: pay.date || today() }]); setPay({ amount: '', date: today() }); notify('Payout logged'); }}>
-            <input className="input" type="date" value={pay.date} onChange={(e) => setPay({ ...pay, date: e.target.value })} style={{ maxWidth: 170 }} />
-            <input className="input grow" placeholder="Amount received ($)" inputMode="decimal" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} />
-            <button className="btn">Log payout</button>
+          <form style={{ marginTop: 12 }} onSubmit={logPayout}>
+            <div className="fgrid">
+              <Field label="Date"><input className="input" type="date" value={pay.date} onChange={setP('date')} /></Field>
+              <Field label="Payout amount ($)" hint="What the firm paid out, before charges"><input className="input" placeholder="0" inputMode="decimal" value={pay.amount} onChange={setP('amount')} /></Field>
+            </div>
+            <div className="muted" style={{ fontSize: 13, margin: '12px 0 6px' }}>Charges by (leave blank if none)</div>
+            <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(130px,1fr))', gap: 10 }}>
+              {CHARGES.map(([k, l]) => <Field key={k} label={`${l} ($)`}><input className="input" placeholder="0" inputMode="decimal" value={pay[k]} onChange={setP(k)} /></Field>)}
+            </div>
+            <div className="row between wrap" style={{ marginTop: 12, gap: 10 }}>
+              <span className={payOver ? 'neg' : 'muted'} style={{ fontSize: 14 }}>
+                {payOver ? 'Charges are more than the payout amount' : <>Net received <b style={{ color: 'var(--text)' }}>{money(payNet, { sign: false })}</b>{payFees > 0 && <> ({money(n(pay.amount) || 0, { sign: false })} − {money(payFees, { sign: false })} charges)</>}</>}
+              </span>
+              <button className="btn" disabled={!n(pay.amount) || payOver}>Log payout</button>
+            </div>
           </form>
         </>
       )}
