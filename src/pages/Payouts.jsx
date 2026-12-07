@@ -67,7 +67,7 @@ export default function Payouts() {
   const importSeed = async () => {
     try {
       const r = await api.personal.importReview();
-      notify(`Imported ${r.purchases} purchases and ${r.payouts} payouts${r.skipped ? ` (${r.skipped} already there)` : ''}`);
+      notify(r.purchases || r.payouts || r.updated ? `Synced: ${r.purchases} new purchases, ${r.payouts} new payouts${r.updated ? `, ${r.updated} corrected` : ''}${r.skipped ? ` (${r.skipped} already there)` : ''}` : 'Already up to date: everything from your statement is here');
       load();
     } catch (e) { notify(e.message); }
   };
@@ -95,7 +95,7 @@ export default function Payouts() {
           </label>
         </div>
         <div className="row wrap" style={{ gap: 8 }}>
-          {isSuper && <button className="btn sm" onClick={importSeed} title="Adds the purchases and payouts from your Oct 2026 review; rows already here are skipped"><Upload size={14} /> Import Oct 2026 review</button>}
+          {isSuper && <button className="btn sm" onClick={importSeed} title="Adds purchases and payouts from your review and card statement (to 26 Nov 2026), fixes rows whose date or amount was corrected, and skips rows already here"><Upload size={14} /> Sync statement review</button>}
           <button className="btn sm" onClick={() => setCsv(true)} title="Paste or upload a CSV of your own purchases and payouts"><FileSpreadsheet size={14} /> Import CSV</button>
           <button className="btn sm" onClick={() => setEdit({ kind: 'props/purchases', item: { date: ymdOf(), firm: '', fee: '', status: 'active' } })}><Plus size={14} /> Purchase</button>
           <button className="btn sm primary" onClick={() => setEdit({ kind: 'props/payouts', item: { date: ymdOf(), firm: '', gross: '', fee: 0, net: '', charges: {} } })}><Plus size={14} /> Payout</button>
@@ -109,7 +109,7 @@ export default function Payouts() {
           <h3 style={{ marginTop: 0 }}>Nothing tracked yet</h3>
           {isSuper ? <>
             <p className="muted">Import the 72 purchases and 4 payouts from your October 2026 review, or add them one by one.</p>
-            <button className="btn primary" onClick={importSeed}><Upload size={15} /> Import Oct 2026 review</button>
+            <button className="btn primary" onClick={importSeed}><Upload size={15} /> Sync statement review</button>
           </> : <>
             <p className="muted">Add each prop-firm account you bought and each payout you received, or import them from a spreadsheet. Your records are yours alone.</p>
             <div className="row" style={{ gap: 8, justifyContent: 'center' }}>
