@@ -57,6 +57,6 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Pick a photo of your meal so the AI can estimate calories.</string>
 	<key>UIStatusBarStyle</key>
-	<string>UIStatusBarStyleLightContent</string>
+	<string>UIStatusBarStyleDarkContent</string>
 </dict>
 </plist>

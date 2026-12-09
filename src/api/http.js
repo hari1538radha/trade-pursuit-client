@@ -172,6 +172,12 @@ export const httpApi = {
     foodAi: (b) => req('POST', '/me/life/food-ai', b),
     aiReview: (b) => req('POST', '/me/life/ai-review', b),
   },
+  push: {
+    key: () => req('GET', '/push/key'),
+    subscribe: (b) => req('POST', '/push/subscribe', b),
+    unsubscribe: (b) => req('POST', '/push/unsubscribe', b),
+    test: () => req('POST', '/push/test'),
+  },
   notes: {
     list: () => req('GET', '/notes'),
     create: (b) => req('POST', '/notes', b),

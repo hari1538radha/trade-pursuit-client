@@ -32,6 +32,7 @@ import Todos from './pages/Todos.jsx';
 import Discipline from './pages/Discipline.jsx';
 import Body from './pages/Body.jsx';
 import MyPages from './pages/MyPages.jsx';
+import Profile from './pages/Profile.jsx';
 import Reminders from './components/Reminders.jsx';
 import { isNative } from './lib/native.js';
 import UpdateNotice from './components/UpdateNotice.jsx';
@@ -69,6 +70,7 @@ export default function App() {
           <Route path="discipline" element={admin(<Discipline />, 'lifestyle')} />
           <Route path="body" element={admin(<Body />, 'lifestyle')} />
           <Route path="pages" element={<MyPages />} />
+          <Route path="profile" element={<Profile />} />
           <Route path="journal" element={<Journal />} />
           <Route path="analytics" element={<Analytics />} />
           <Route path="propfirm" element={<Propfirm />} />

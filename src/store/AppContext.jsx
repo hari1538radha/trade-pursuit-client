@@ -19,10 +19,10 @@ export function AppProvider({ children }) {
   const [ask, setAsk] = useState(null); // {msg, type, resolve}
   const [hidePnl, setHidePnl] = useState(() => localStorage.getItem('edgelog.hide') === '1');
   // Light mode by default (and after every sign-in); the sun/moon button still switches for the session
-  const [theme, setThemeState] = useState(() => localStorage.getItem('edgelog.theme') || 'dark');
+  const [theme, setThemeState] = useState(() => localStorage.getItem('edgelog.theme') || 'light');
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#f6f1e6' : '#0b0b0d');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#ffffff' : '#14112a');
   }, [theme]);
   const setTheme = (t) => { localStorage.setItem('edgelog.theme', t); setThemeState(t); };
   const toggleTheme = () => setTheme(theme === 'light' ? 'dark' : 'light');
@@ -55,7 +55,7 @@ export function AppProvider({ children }) {
       for (let attempt = 0; attempt < 12 && !stop; attempt++) {
         try {
           const { user } = await api.auth.me();
-          setTheme('dark'); // every visit opens in the black & gold theme
+          setTheme('light'); // every visit opens in the day (lavender) theme
           setUser(user);
           try { localStorage.setItem('tp.lastUser', user.username); } catch { /* */ }
           await loadData();
@@ -77,7 +77,7 @@ export function AppProvider({ children }) {
     setToken(token);
     logEvent('signin');
     try { localStorage.setItem('tp.lastUser', user.username); } catch { /* */ }
-    setTheme('dark');
+    setTheme('light');
     setUser(user);
     await loadData();
   };

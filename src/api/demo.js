@@ -358,6 +358,12 @@ export const demoApi = {
     },
     async aiReview() { return wait({ headline: 'Preview: connect the live server with a Gemini key for a real review.', wins: [], fixes: [], tomorrow: [] }); },
   },
+  push: {
+    async key() { return wait({ key: null }); },
+    async subscribe() { throw fail(503, 'Reminders need the live server'); },
+    async unsubscribe() { return wait({ ok: true }); },
+    async test() { throw fail(503, 'Reminders need the live server'); },
+  },
   admin: {
     async users() {
       if (!can(me(), 'traders') && me().role !== 'superadmin') throw fail(403, 'This page is for admins only');

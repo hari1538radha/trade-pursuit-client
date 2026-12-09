@@ -1,8 +1,9 @@
 // Every page in the app menu, with who can open it. My pages (toggles) and the menus read this list.
-import { Sun, LayoutGrid, BookOpen, IndianRupee, Newspaper, Target, BarChart3, Building2, Trophy, Activity, LineChart, Gem, Sigma, NotebookPen, GraduationCap, HandCoins, Wallet, HeartPulse, Users, KeyRound, ListChecks, ShieldCheck, Scale, Leaf } from 'lucide-react';
+import { Sun, LayoutGrid, BookOpen, IndianRupee, Newspaper, Target, BarChart3, Building2, Trophy, Activity, LineChart, Gem, Sigma, NotebookPen, GraduationCap, HandCoins, Wallet, HeartPulse, Users, KeyRound, ListChecks, ShieldCheck, Scale, Leaf, UserRound } from 'lucide-react';
 
 export const NAV = [
   { key: 'today', to: '/today', label: 'Today', icon: Sun, fixed: true },
+  { key: 'profile', to: '/profile', label: 'Profile', icon: UserRound, fixed: true },
   { key: 'dashboard', to: '/', label: 'Dashboard', icon: LayoutGrid, end: true },
   { key: 'journal', to: '/journal', label: 'Journal', icon: BookOpen },
   { key: 'india', to: '/india', label: 'India F&O', icon: IndianRupee, hint: 'NSE/BSE options, futures and equity in ₹' },

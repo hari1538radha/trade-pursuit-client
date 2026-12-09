@@ -227,3 +227,38 @@ export function todoOn(t, day) {
   return !t.date || t.date === day || (t.date < day && !t.done); // undated, today, or overdue
 }
 export const todoDone = (t, day) => (t.repeat && t.repeat !== 'none' ? (t.doneOn || []).includes(day) : !!t.done);
+
+// ------------------------------------------------------------------ Profile: strong and weak sides
+/** Short tags for what works and what costs you, from your own trades (needs a few trades) */
+export function tradingSides(trades) {
+  const real = trades.filter((t) => !t.noTrade);
+  if (real.length < 5) return { strong: [], weak: [] };
+  const groups = (key) => {
+    const m = new Map();
+    for (const t of real) for (const k of [].concat(key(t) || [])) { if (!k) continue; const g = m.get(k) || { k, n: 0, pnl: 0, wins: 0 }; g.n++; g.pnl += t.pnl || 0; if ((t.pnl || 0) > 0) g.wins++; m.set(k, g); }
+    return [...m.values()];
+  };
+  const strong = [], weak = [];
+  const best = (gs, min) => gs.filter((g) => g.n >= min && g.pnl > 0).sort((a, b) => b.pnl - a.pnl)[0];
+  const worst = (gs, min) => gs.filter((g) => g.n >= min && g.pnl < 0).sort((a, b) => a.pnl - b.pnl)[0];
+  const sess = groups((t) => (t.session && !['No session', 'NSE'].includes(t.session) ? t.session : null));
+  const pb = groups((t) => t.playbook);
+  const pos = groups((t) => t.emotionsPos);
+  const neg = groups((t) => t.emotionsNeg);
+  const s1 = best(sess, 3); if (s1) strong.push(`${s1.k} session`);
+  const p1 = best(pb, 3); if (p1) strong.push(p1.k);
+  const e1 = best(pos, 2); if (e1) strong.push(e1.k);
+  const tr = tiltReport(real);
+  if (tr.planRate != null && tr.planRate >= 80) strong.push('Follows the plan');
+  const winRate = (real.filter((t) => (t.pnl || 0) > 0).length / real.length) * 100;
+  if (winRate >= 55) strong.push('High win rate');
+  const n1 = worst(neg, 2); if (n1) weak.push(n1.k === 'Fomo' ? 'FOMO' : n1.k);
+  const s2 = worst(sess, 3); if (s2 && s2.k !== s1?.k) weak.push(`${s2.k} session`);
+  if (tr.quickAfterLoss >= 2) weak.push('Revenge re-entries');
+  if (tr.upsizedAfterLoss >= 1) weak.push('Sizing up after losses');
+  if (tr.offPlan >= 2 && tr.offPlanNet < 0) weak.push('Breaking the plan');
+  if (tr.ruleBreaks) weak.push('Ignoring the guard');
+  // "Revenge" as an emotion tag and the re-entry pattern say the same thing: show it once
+  const w = weak.includes('Revenge re-entries') ? weak.filter((x) => x !== 'Revenge') : weak;
+  return { strong: [...new Set(strong)].slice(0, 4), weak: [...new Set(w)].slice(0, 4) };
+}

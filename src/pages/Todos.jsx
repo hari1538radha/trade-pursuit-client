@@ -6,6 +6,7 @@ import { todoOn, todoDone } from '../lib/discipline.js';
 import { allowReminders, syncReminders, isNative } from '../lib/native.js';
 import { today, addDays, parseYmd } from '../lib/dates.js';
 import { cls } from '../lib/format.js';
+import PushCard from '../components/PushCard.jsx';
 
 export const LISTS = ['Trading', 'Learning', 'Health', 'Personal', 'Work'];
 const REPEAT = [{ value: 'none', label: 'Once' }, { value: 'daily', label: 'Every day' }, { value: 'weekdays', label: 'Weekdays' }, { value: 'weekly', label: 'Weekly' }];
@@ -123,7 +124,7 @@ export default function Todos() {
           {sorted.map((t) => <TodoRow key={t.id} t={t} day={day} onTick={(x) => tick(x, day).catch((e) => notify(e.message))} onEdit={setEdit} />)}
         </div>
       )}
-      {!isNative() && <p className="muted small" style={{ marginTop: 12 }}>On the web, reminders pop up while Trade Pursuit is open. In the iPhone app they arrive as notifications even when it's closed.</p>}
+      <div style={{ marginTop: 14 }}><PushCard /></div>
 
       <TodoDialog item={edit} day={day} onClose={() => setEdit(null)} onSave={async (b, id) => { await save(b, id); setEdit(null); notify('Saved'); }}
         onDelete={async (t) => { if (await confirmAsk(`Delete "${t.title}"?`, 'danger')) { await remove(t.id); setEdit(null); } }} />
@@ -142,7 +143,7 @@ function TodoDialog({ item, day, onClose, onSave, onDelete }) {
   if (!item || !f) return <Dialog open={false} onClose={onClose} />;
   const set = (p) => setF((x) => ({ ...x, ...p }));
   const submit = async () => {
-    if (f.remind && !(await allowReminders())) { set({ remind: false }); return; }
+    if (f.remind && isNative() && !(await allowReminders())) { set({ remind: false }); return; }
     const { id, user, createdAt, updatedAt, ...b } = f; // eslint-disable-line no-unused-vars
     await onSave(b, item.id);
   };

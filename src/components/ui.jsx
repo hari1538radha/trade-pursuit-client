@@ -10,9 +10,9 @@ export const ease = [0.22, 1, 0.36, 1];
 export function Logo({ size = 30 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-label="Trade Pursuit">
-      <defs><linearGradient id="tp-logo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#e8c98a" /><stop offset="1" stopColor="#9a7230" /></linearGradient></defs><rect width="32" height="32" rx="10" fill="url(#tp-logo)" />
-      <path d="M8 21.5l5.2-6.2 4.2 3.2L24 10" stroke="#14110b" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="24" cy="10" r="2.2" fill="#14110b" />
+      <defs><linearGradient id="tp-logo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#3d2c8d" /><stop offset="1" stopColor="#7c5cc4" /></linearGradient></defs><rect width="32" height="32" rx="10" fill="url(#tp-logo)" />
+      <path d="M8 21.5l5.2-6.2 4.2 3.2L24 10" stroke="#fff" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="24" cy="10" r="2.2" fill="#fff" />
     </svg>
   );
 }

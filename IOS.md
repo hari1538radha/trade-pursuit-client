@@ -1,5 +1,18 @@
 # Trade Pursuit on iPhone
 
+There are two ways to run it. Both use the same account and data.
+
+## A. Home Screen app (no Mac needed)
+1. On the iPhone, open your Trade Pursuit site (the Vercel address) in **Safari**.
+2. Tap **Share** → **Add to Home Screen** → **Add**. Open it from the new icon.
+3. Go to **To-do** → **Enable reminders** → **Allow**. Reminders with a time now arrive on the lock screen, even with the app closed (iOS 16.4+).
+
+For reminders the server needs VAPID keys (see the server README) and must be awake at reminder time. On Render's free plan, point a free uptime pinger (for example cron-job.org) at `https://<your-api>.onrender.com/api/health` every 10 minutes. A reminder missed while the server slept is still sent if it wakes within 15 minutes.
+
+Apple Health needs option B.
+
+## B. Native app built with Xcode (Apple Health + reminders scheduled on the phone)
+
 The iPhone app is this same React app inside a native iOS shell ([Capacitor](https://capacitorjs.com)). Every page works on the web and on the phone; the phone adds **Apple Health** (steps, walking distance, active energy, weight) and **reminder notifications** that arrive even when the app is closed.
 
 ## What you need

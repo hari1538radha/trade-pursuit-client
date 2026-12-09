@@ -92,7 +92,8 @@ export function webReminderTimer(todos, onFire) {
       const key = `tp.fired.${t.id}.${day}.${hm}`;
       if (!t.remind || t.time !== hm || localStorage.getItem(key)) continue;
       localStorage.setItem(key, '1');
-      if (Notification.permission === 'granted') new Notification(t.title, { body: t.note || 'Reminder' });
+      // (with web push on, the server sends the real notification; this is the in-app nudge)
+      try { if (Notification.permission === 'granted' && !navigator.serviceWorker?.controller) new Notification(t.title, { body: t.note || 'Reminder' }); } catch { /* iOS has no Notification constructor */ }
       onFire?.(t);
     }
   }, 20_000);

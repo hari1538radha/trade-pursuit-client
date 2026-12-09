@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { PanelsTopLeft, LayoutGrid, BookOpen, Target, BarChart3, Building2, NotebookPen, GraduationCap, Leaf, FileDown, Activity, LineChart, Newspaper, Gem, Sigma, Monitor, Users, HandCoins, Wallet, HeartPulse, Sun, Moon, ChevronsLeft, ChevronsRight, Trophy, ChevronDown, Settings, KeyRound, Plus, Pencil, ArrowUpRight, ArrowDownRight, ShieldAlert, LogOut, SlidersHorizontal, LayoutDashboard, Check, RotateCcw } from 'lucide-react';
+import { Menu, Home, PlusCircle, UserRound, X, PanelsTopLeft, LayoutGrid, BookOpen, Target, BarChart3, Building2, NotebookPen, GraduationCap, Leaf, FileDown, Activity, LineChart, Newspaper, Gem, Sigma, Monitor, Users, HandCoins, Wallet, HeartPulse, Sun, Moon, ChevronsLeft, ChevronsRight, Trophy, ChevronDown, Settings, KeyRound, Plus, Pencil, ArrowUpRight, ArrowDownRight, ShieldAlert, LogOut, SlidersHorizontal, LayoutDashboard, Check, RotateCcw } from 'lucide-react';
 import { useApp } from '../store/AppContext.jsx';
 import { Logo, Seg, Toggle, Money, Dialog, Field, Toast, SymbolIcon, ease } from './ui.jsx';
 import { cls, initials, money, usd, kfmt } from '../lib/format.js';
@@ -16,7 +16,7 @@ import QuotePop from './QuotePop.jsx';
 import { LayoutEdit, useResetLayout } from './Board.jsx';
 import { ScopeSwitch } from './Scope.jsx';
 import { DuePayouts } from '../features/PayoutsPlus.jsx';
-import { NAV } from '../lib/pages.js';
+import { NAV, pageByPath } from '../lib/pages.js';
 
 // Menu entries live in lib/pages.js (shared with My pages)
 
@@ -60,6 +60,7 @@ export default function Layout() {
   const resetLayout = useResetLayout();
   const edit = useMemo(() => ({ editing: editing && big, setEditing, desktop: big || forceDesktop }), [editing, big, forceDesktop]);
   const [deskOpen, setDesk] = useState(true);
+  const [drawer, setDrawer] = useState(false);
   const [railOpen, setRail] = useState(true);
   const mainRef = useRef(null);
   // Data-heavy pages use the whole screen: no desk on the left, no rail on the right
@@ -81,6 +82,7 @@ export default function Layout() {
   return (
     <LayoutEdit.Provider value={edit}>
     <div className={cls('shell', forceDesktop && 'force-desktop', edit.editing && 'layout-editing')}>
+      <AppHeader onMenu={() => setDrawer(true)} />
       <header className="topnav">
         <Logo />
         <span className="brand">Trade Pursuit</span>
@@ -133,7 +135,7 @@ export default function Layout() {
           {api.demo ? <span>Preview mode · data stays in this browser</span> : <span>{user.username}</span>}
         </span>
       </footer>
-      <TabBar />
+      <TabBar drawer={drawer} setDrawer={setDrawer} />
       <AutoPass />
       <Modals />
       <DailyNudge />
@@ -157,54 +159,69 @@ export default function Layout() {
 }
 
 /**
- * Phones and iPads (up to 1024px): bottom tab bar instead of the top links.
- * Home, Journal, quick log (+), Analytics and More (every other page, Live/Paper, report, settings).
+ * Phones and iPads (up to 1024px), in the app style: a header (menu · page title · settings),
+ * five icon tabs at the bottom, and a side drawer with every other page.
  */
-function TabBar() {
-  const { isAdmin, isSuper, can, canTerminal, openModal, mode, setMode, hiddenPages } = useApp();
+function AppHeader({ onMenu }) {
+  const { openModal } = useApp();
+  const loc = useLocation();
+  const page = loc.pathname.startsWith('/profile') ? { label: 'Profile' } : pageByPath(loc.pathname);
+  const title = page ? (page.key === 'today' ? 'Home' : page.label) : loc.pathname === '/pages' ? 'My pages' : 'Trade Pursuit';
+  return (
+    <header className="apphead">
+      <button className="icon-btn ghost-ico" onClick={onMenu} aria-label="Open menu"><Menu size={22} /></button>
+      <h2 className="apphead-title">{title}</h2>
+      <button className="icon-btn ghost-ico" onClick={() => openModal('settings')} aria-label="Settings"><Settings size={22} /></button>
+    </header>
+  );
+}
+
+function TabBar({ drawer, setDrawer }) {
+  const { user, isSuper, can, canTerminal, openModal, mode, setMode, hiddenPages, toggleTheme, theme } = useApp();
   const showNav = (n) => !hiddenPages.has(n.key) && (!n.perm || (n.perm === 'super' ? isSuper : can(n.perm)));
   const loc = useLocation();
-  const [more, setMore] = useState(false);
-  useEffect(() => { setMore(false); }, [loc.pathname]);
-  // Today · Journal · (+) · Discipline (or Analytics) · More
+  useEffect(() => { setDrawer(false); }, [loc.pathname]); // eslint-disable-line react-hooks/exhaustive-deps
   const pick = (key) => NAV.find((n) => n.key === key);
-  const main = [pick('today'), showNav(pick('journal')) ? pick('journal') : pick('dashboard')];
-  const after = [showNav(pick('discipline')) ? pick('discipline') : pick('analytics')];
-  const used = [...main, ...after].map((n) => n.key);
-  const rest = NAV.filter((n) => showNav(n) && !used.includes(n.key));
-  if (canTerminal) rest.push({ to: '/terminal', label: 'Terminal', icon: Monitor });
-  rest.push({ to: '/pages', label: 'My pages', icon: PanelsTopLeft });
-  const inMore = rest.some((n) => loc.pathname === n.to || loc.pathname.startsWith(`${n.to}/`));
+  const disc = showNav(pick('discipline')) ? pick('discipline') : pick('analytics');
   const Tab = ({ to, label, icon: I, end }) => (
-    <NavLink to={to} end={end} title={label} className={({ isActive }) => cls('tab', isActive && 'active')}><I size={21} /><span>{label === 'Dashboard' ? 'Home' : label}</span></NavLink>
+    <NavLink to={to} end={end} aria-label={label} title={label} className={({ isActive }) => cls('tab', isActive && 'active')}><I size={25} strokeWidth={1.6} /><span className="sr-only">{label}</span></NavLink>
   );
+  const rest = NAV.filter(showNav);
   return (
     <>
       <nav className="tabbar" aria-label="Main">
-        {main.map((n) => <Tab key={n.to} {...n} />)}
-        <button className="tab-plus" onClick={() => openModal('quick')} aria-label="Quick log a trade"><Plus size={26} /></button>
-        {after.map((n) => <Tab key={n.to} {...n} />)}
-        <button className={cls('tab more-btn', (more || inMore) && 'active')} onClick={() => setMore((v) => !v)} aria-expanded={more}><SlidersHorizontal size={21} /><span>More</span></button>
+        <Tab to="/today" label="Home" icon={Home} />
+        <Tab to="/journal" label="Journal" icon={BookOpen} />
+        <button className="tab" onClick={() => openModal('quick')} aria-label="Quick log a trade" title="Quick log"><PlusCircle size={27} strokeWidth={1.6} /></button>
+        <Tab to={disc.to} label={disc.label} icon={disc.key === 'discipline' ? Moon : disc.icon} />
+        <Tab to="/profile" label="Profile" icon={UserRound} />
       </nav>
       <AnimatePresence>
-        {more && (
-          <motion.div className="overlay more-overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setMore(false)}>
-            <motion.div className="more-sheet" initial={{ y: 40 }} animate={{ y: 0 }} exit={{ y: 40, opacity: 0 }} transition={{ type: 'spring', stiffness: 380, damping: 34 }} onClick={(e) => e.stopPropagation()}>
-              <div className="sheet-grab" />
-              <div className="more-grid">
-                {rest.map(({ to, label, icon: I }) => (
-                  <NavLink key={to} to={to} title={label} className={({ isActive }) => cls('more-item', isActive && 'active')}><I size={22} /><span>{label}</span></NavLink>
+        {drawer && (
+          <motion.div className="overlay drawer-overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setDrawer(false)}>
+            <motion.aside className="drawer" initial={{ x: -320 }} animate={{ x: 0 }} exit={{ x: -320 }} transition={{ type: 'spring', stiffness: 380, damping: 38 }} onClick={(e) => e.stopPropagation()} aria-label="All pages">
+              <div className="drawer-head">
+                <span className="avatar">{initials(user.displayName)}</span>
+                <div style={{ minWidth: 0 }}><b>{user.displayName}</b><div className="muted small">@{user.username}</div></div>
+                <button className="icon-btn ghost-ico" onClick={() => setDrawer(false)} aria-label="Close menu" style={{ marginLeft: 'auto' }}><X size={20} /></button>
+              </div>
+              <div className="drawer-scope"><ScopeSwitch /></div>
+              <nav className="drawer-list">
+                {rest.map(({ to, label, icon: I, end }) => (
+                  <NavLink key={to} to={to} end={end} className={({ isActive }) => cls('drawer-item', isActive && 'active')}><I size={19} strokeWidth={1.7} /><span>{label}</span></NavLink>
                 ))}
-              </div>
-              <div className="more-row">
+                {canTerminal && <NavLink to="/terminal" className="drawer-item"><Monitor size={19} strokeWidth={1.7} /><span>Terminal</span></NavLink>}
+                <NavLink to="/pages" className={({ isActive }) => cls('drawer-item', isActive && 'active')}><PanelsTopLeft size={19} strokeWidth={1.7} /><span>My pages</span></NavLink>
+              </nav>
+              <div className="drawer-foot">
                 <Seg options={[{ value: 'live', label: 'Live money' }, { value: 'paper', label: 'Paper money' }]} value={mode} onChange={setMode} />
+                <div className="row" style={{ gap: 8, marginTop: 10 }}>
+                  <button className="btn grow" onClick={() => { setDrawer(false); openModal('log'); }}><Plus size={15} /> Full trade log</button>
+                  <button className="btn" onClick={() => { setDrawer(false); openModal('report'); }} aria-label="Report"><FileDown size={16} /></button>
+                  <button className="btn" onClick={toggleTheme} aria-label={theme === 'light' ? 'Night theme' : 'Day theme'}>{theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}</button>
+                </div>
               </div>
-              <div className="more-row" style={{ gap: 8 }}>
-                <button className="btn grow" onClick={() => { setMore(false); openModal('log'); }}><Plus size={15} /> Full trade log</button>
-                <button className="btn grow" onClick={() => { setMore(false); openModal('report'); }}><FileDown size={15} /> Report</button>
-                <button className="btn" onClick={() => { setMore(false); openModal('settings'); }} aria-label="Settings"><Settings size={16} /></button>
-              </div>
-            </motion.div>
+            </motion.aside>
           </motion.div>
         )}
       </AnimatePresence>
