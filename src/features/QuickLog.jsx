@@ -4,6 +4,7 @@ import { TrendingUp, TrendingDown, Zap, ArrowRight, Plus, ShieldAlert, Check } f
 import { SESSIONS, QUICK_POS, QUICK_NEG, EXIT_HOW, SL_MOVED, rrFromPrices, guessExit, missingFields } from '../lib/tradeFields.js';
 import { fundedStatus } from '../lib/funded.js';
 import { money } from '../lib/format.js';
+import { GuardGate, useGuard, gateOpen } from '../components/Guard.jsx';
 import { useApp } from '../store/AppContext.jsx';
 import { Sheet } from '../components/ui.jsx';
 import { cls } from '../lib/format.js';
@@ -38,8 +39,11 @@ export default function QuickLog({ open, onClose }) {
   const lastSym = trades.find((t) => t.symbol)?.symbol || 'MNQ';
   const checklist = settings.checklist || [];
 
+  const gq = useGuard('GLOBAL');
+  const [why, setWhy] = useState('');
   const submit = async () => {
     if (!f) return;
+    if (!gateOpen(gq, settings, why, f.date)) return notify('The guard is locked. Write why you took this trade first.');
     const pnl = parseFloat(String(f.pnl).replace(/[$,]/g, ''));
     const miss = missingFields(f);
     if (!Number.isFinite(pnl)) miss.unshift('P&L');
@@ -53,7 +57,8 @@ export default function QuickLog({ open, onClose }) {
       ...(checklist.length && { checklist: checklist.map((_, i) => !!f.checklist[i]) }),
     };
     const symbol = (f.symbol || lastSym).toUpperCase();
-    await saveTrade({ ...extra, symbol, ...(categoryOf(symbol) && { assetClass: categoryOf(symbol) }), date: f.date, direction: f.direction, pnl, grade: f.grade, playbook: f.playbook || undefined, accounts: f.accounts });
+    await saveTrade({ ...extra, symbol, ...(categoryOf(symbol) && { assetClass: categoryOf(symbol) }), date: f.date, direction: f.direction, pnl, grade: f.grade, playbook: f.playbook || undefined, accounts: f.accounts, ...(why.trim() && { ruleBreak: why.trim() }) });
+    setWhy('');
     localStorage.setItem('tp.ql.accounts', JSON.stringify(f.accounts));
     localStorage.setItem('tp.ql.session', f.session);
     track?.('quick-log');
@@ -186,6 +191,7 @@ export default function QuickLog({ open, onClose }) {
           </div>
         </div>
         {guard.length > 0 && <div className="ql-guard"><ShieldAlert size={18} /><div>{guard.map((g) => <div key={g}>{g}</div>)}</div></div>}
+        <div style={{ marginTop: 14 }}><GuardGate market="GLOBAL" reason={why} setReason={setWhy} date={f.date} /></div>
         <motion.button whileTap={{ scale: 0.98 }} className="btn primary" style={{ width: '100%', marginTop: 18, height: 64, fontSize: 18, borderRadius: 18 }} onClick={submit}><Zap size={18} /> Log Trade</motion.button>
         <p className="dim" style={{ textAlign: 'center' }}>After the trade: add the chart, notes, mistakes and lesson when you open it in the Journal</p>
       </div>

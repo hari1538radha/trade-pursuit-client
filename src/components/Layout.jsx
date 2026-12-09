@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { LayoutGrid, BookOpen, Target, BarChart3, Building2, NotebookPen, GraduationCap, Leaf, FileDown, Activity, LineChart, Newspaper, Gem, Sigma, Monitor, Users, HandCoins, Wallet, HeartPulse, Sun, Moon, ChevronsLeft, ChevronsRight, Trophy, ChevronDown, Settings, KeyRound, Plus, Pencil, ArrowUpRight, ArrowDownRight, ShieldAlert, LogOut, SlidersHorizontal, LayoutDashboard, Check, RotateCcw } from 'lucide-react';
+import { PanelsTopLeft, LayoutGrid, BookOpen, Target, BarChart3, Building2, NotebookPen, GraduationCap, Leaf, FileDown, Activity, LineChart, Newspaper, Gem, Sigma, Monitor, Users, HandCoins, Wallet, HeartPulse, Sun, Moon, ChevronsLeft, ChevronsRight, Trophy, ChevronDown, Settings, KeyRound, Plus, Pencil, ArrowUpRight, ArrowDownRight, ShieldAlert, LogOut, SlidersHorizontal, LayoutDashboard, Check, RotateCcw } from 'lucide-react';
 import { useApp } from '../store/AppContext.jsx';
 import { Logo, Seg, Toggle, Money, Dialog, Field, Toast, SymbolIcon, ease } from './ui.jsx';
 import { cls, initials, money, usd, kfmt } from '../lib/format.js';
@@ -16,27 +16,9 @@ import QuotePop from './QuotePop.jsx';
 import { LayoutEdit, useResetLayout } from './Board.jsx';
 import { ScopeSwitch } from './Scope.jsx';
 import { DuePayouts } from '../features/PayoutsPlus.jsx';
+import { NAV } from '../lib/pages.js';
 
-const NAV = [
-  { to: '/', label: 'Dashboard', icon: LayoutGrid, end: true },
-  { to: '/journal', label: 'Journal', icon: BookOpen },
-  { to: '/news', label: 'News', icon: Newspaper },
-  { to: '/strategy', label: 'Strategy', icon: Target },
-  { to: '/analytics', label: 'Analytics', icon: BarChart3 },
-  { to: '/propfirm', label: 'Propfirm', icon: Building2 },
-  { to: '/leaderboard', label: 'Leaderboard', icon: Trophy },
-  { to: '/options', label: 'Options', icon: Activity, perm: 'options' },
-  { to: '/stocks', label: 'Stocks', icon: LineChart, perm: 'stocks' },
-  { to: '/goldbach', label: 'Goldbach', icon: Gem, perm: 'goldbach' },
-  { to: '/levels', label: 'Daily levels', icon: Sigma, perm: 'levels' },
-  { to: '/notes', label: 'Notes', icon: NotebookPen, perm: 'notes' },
-  { to: '/quiz', label: 'Quiz', icon: GraduationCap, perm: 'quiz' },
-  { to: '/payouts', label: 'Payouts', icon: HandCoins, perm: 'payouts' },
-  { to: '/money', label: 'Money', icon: Wallet, perm: 'money' },
-  { to: '/lifestyle', label: 'Lifestyle', icon: HeartPulse, perm: 'lifestyle' },
-  { to: '/traders', label: 'Traders', icon: Users, perm: 'traders' },
-  { to: '/access', label: 'Access', icon: KeyRound, perm: 'super' },
-];
+// Menu entries live in lib/pages.js (shared with My pages)
 
 export function ThemeToggle() {
   const { theme, toggleTheme } = useApp();
@@ -66,7 +48,8 @@ export default function Layout() {
   const { track } = useApp();
   const pageKey = useLocation().pathname.split('/')[1] || 'dashboard';
   useEffect(() => { track(pageKey); }, [pageKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const showNav = (n) => !n.perm || (n.perm === 'super' ? isSuper : can(n.perm));
+  const { hiddenPages } = useApp();
+  const showNav = (n) => !n.menuOnly && !hiddenPages.has(n.key) && (!n.perm || (n.perm === 'super' ? isSuper : can(n.perm)));
   const loc = useLocation();
   const navigate = useNavigate();
   const big = useMedia('(min-width:1025px)');
@@ -80,7 +63,7 @@ export default function Layout() {
   const [railOpen, setRail] = useState(true);
   const mainRef = useRef(null);
   // Data-heavy pages use the whole screen: no desk on the left, no rail on the right
-  const wide = /^\/(options|stocks|goldbach|levels|traders|payouts|money|lifestyle)(\/|$)/.test(loc.pathname);
+  const wide = /^\/(options|stocks|goldbach|levels|traders|payouts|money|lifestyle|india|discipline|body)(\/|$)/.test(loc.pathname);
   useEffect(() => { mainRef.current?.scrollTo(0, 0); window.scrollTo(0, 0); }, [loc.pathname]);
 
   // Global shortcuts: Q = quick log, N = log trade
@@ -119,6 +102,7 @@ export default function Layout() {
         {can('calm') && <NavLink to="/calm" className={({ isActive }) => cls('btn sm top-calm', isActive && 'primary')} title="Mind Calm"><Leaf size={15} /> <span className="lbl-c">Calm</span></NavLink>}
         <button className="btn sm top-quick" onClick={() => openModal('quick')} title="Quick log (Q)"><Plus size={15} /> Quick log</button>
         <button className={cls('icon-btn top-layout', editing && 'on')} onClick={() => setEditing((v) => !v)} title="Customize layout: drag and resize the blocks on this page" aria-pressed={editing}><LayoutDashboard size={17} /></button>
+        <NavLink to="/pages" className={({ isActive }) => cls('icon-btn top-pages', isActive && 'on')} title="My pages: choose which pages show" aria-label="My pages"><PanelsTopLeft size={17} /></NavLink>
         <ThemeToggle />
         <button className="icon-btn top-settings" onClick={() => openModal('settings')} title="Settings"><Settings size={18} /></button>
         <button className="row" onClick={() => openModal('settings')} style={{ gap: 10 }} aria-label="Settings and profile">
@@ -177,16 +161,19 @@ export default function Layout() {
  * Home, Journal, quick log (+), Analytics and More (every other page, Live/Paper, report, settings).
  */
 function TabBar() {
-  const { isAdmin, isSuper, can, canTerminal, openModal, mode, setMode } = useApp();
-  const showNav = (n) => !n.perm || (n.perm === 'super' ? isSuper : can(n.perm));
+  const { isAdmin, isSuper, can, canTerminal, openModal, mode, setMode, hiddenPages } = useApp();
+  const showNav = (n) => !hiddenPages.has(n.key) && (!n.perm || (n.perm === 'super' ? isSuper : can(n.perm)));
   const loc = useLocation();
   const [more, setMore] = useState(false);
   useEffect(() => { setMore(false); }, [loc.pathname]);
-  const main = [NAV[0], NAV.find((n) => n.to === '/journal')];
-  const after = [NAV.find((n) => n.to === '/analytics')];
-  const rest = NAV.filter((n) => showNav(n) && !['/', '/journal', '/analytics'].includes(n.to));
+  // Today · Journal · (+) · Discipline (or Analytics) · More
+  const pick = (key) => NAV.find((n) => n.key === key);
+  const main = [pick('today'), showNav(pick('journal')) ? pick('journal') : pick('dashboard')];
+  const after = [showNav(pick('discipline')) ? pick('discipline') : pick('analytics')];
+  const used = [...main, ...after].map((n) => n.key);
+  const rest = NAV.filter((n) => showNav(n) && !used.includes(n.key));
   if (canTerminal) rest.push({ to: '/terminal', label: 'Terminal', icon: Monitor });
-  if (can('calm')) rest.push({ to: '/calm', label: 'Calm', icon: Leaf });
+  rest.push({ to: '/pages', label: 'My pages', icon: PanelsTopLeft });
   const inMore = rest.some((n) => loc.pathname === n.to || loc.pathname.startsWith(`${n.to}/`));
   const Tab = ({ to, label, icon: I, end }) => (
     <NavLink to={to} end={end} title={label} className={({ isActive }) => cls('tab', isActive && 'active')}><I size={21} /><span>{label === 'Dashboard' ? 'Home' : label}</span></NavLink>

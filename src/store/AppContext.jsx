@@ -19,10 +19,10 @@ export function AppProvider({ children }) {
   const [ask, setAsk] = useState(null); // {msg, type, resolve}
   const [hidePnl, setHidePnl] = useState(() => localStorage.getItem('edgelog.hide') === '1');
   // Light mode by default (and after every sign-in); the sun/moon button still switches for the session
-  const [theme, setThemeState] = useState(() => localStorage.getItem('edgelog.theme') || 'light');
+  const [theme, setThemeState] = useState(() => localStorage.getItem('edgelog.theme') || 'dark');
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#f3f5fa' : '#0b0d14');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#f6f1e6' : '#0b0b0d');
   }, [theme]);
   const setTheme = (t) => { localStorage.setItem('edgelog.theme', t); setThemeState(t); };
   const toggleTheme = () => setTheme(theme === 'light' ? 'dark' : 'light');
@@ -55,7 +55,7 @@ export function AppProvider({ children }) {
       for (let attempt = 0; attempt < 12 && !stop; attempt++) {
         try {
           const { user } = await api.auth.me();
-          setTheme('light'); // every visit opens in light mode
+          setTheme('dark'); // every visit opens in the black & gold theme
           setUser(user);
           try { localStorage.setItem('tp.lastUser', user.username); } catch { /* */ }
           await loadData();
@@ -77,7 +77,7 @@ export function AppProvider({ children }) {
     setToken(token);
     logEvent('signin');
     try { localStorage.setItem('tp.lastUser', user.username); } catch { /* */ }
-    setTheme('light');
+    setTheme('dark');
     setUser(user);
     await loadData();
   };
@@ -130,7 +130,10 @@ export function AppProvider({ children }) {
   const updateAccount = async (id, data) => { const { account } = await api.accounts.update(id, data); setAccounts((x) => x.map((a) => (a.id === id ? account : a))); };
   const removeAccount = async (id) => { await api.accounts.remove(id); setAccounts((x) => x.filter((a) => a.id !== id)); await loadData(); };
 
-  const trades = useMemo(() => allTrades.filter((t) => (t.mode || 'live') === mode), [allTrades, mode]);
+  // The USD journal (prop firms, CFDs, futures) and the Indian markets journal (₹) are kept apart
+  const trades = useMemo(() => allTrades.filter((t) => (t.mode || 'live') === mode && t.market !== 'IN'), [allTrades, mode]);
+  const indiaTrades = useMemo(() => allTrades.filter((t) => (t.mode || 'live') === mode && t.market === 'IN'), [allTrades, mode]);
+  const hiddenPages = useMemo(() => new Set(user?.settings?.hiddenPages || []), [user?.settings?.hiddenPages]);
   // Evals view: trades not on a funded account (evals, personal, no account). Funded view: trades on a funded account.
   // A trade copied to both kinds shows in both; "No trade day" entries show in both.
   const fundedIds = useMemo(() => new Set(accounts.filter((a) => a.kind === 'funded').map((a) => a.id)), [accounts]);
@@ -143,7 +146,7 @@ export function AppProvider({ children }) {
   const scopeAccounts = useMemo(() => accounts.filter((a) => (scope === 'funded' ? a.kind === 'funded' : a.kind !== 'funded')), [accounts, scope]);
 
   const value = {
-    api, user, booting, waking, theme, setTheme, toggleTheme, trades, allTrades, accounts, mode, setMode, hidePnl, toggleHide,
+    api, user, booting, waking, theme, setTheme, toggleTheme, trades, indiaTrades, hiddenPages, allTrades, accounts, mode, setMode, hidePnl, toggleHide,
     scope, setScope, scoped, inScope, fundedIds, scopeAccounts, track, usdInr: user?.settings?.finance?.usdInr || 94.4,
     signIn, signInToken, signOut, updateUser, loadData, saveTrade, deleteTrade, importTrades,
     addAccounts, updateAccount, removeAccount, notify, toast, modal,

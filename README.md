@@ -1,6 +1,7 @@
 # Trade Pursuit — web client
 
 React + Vite frontend for Trade Pursuit. Deploy on Vercel; it talks to the API on Render.
+The same code runs as an iPhone app (Capacitor): see [IOS.md](IOS.md).
 
 ## Run locally
 ```bash

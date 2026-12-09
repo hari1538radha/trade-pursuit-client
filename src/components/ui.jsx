@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, isValidElement, cloneElement } from 'react';
 import { AnimatePresence, motion, animate, useInView } from 'framer-motion';
 import { X } from 'lucide-react';
 import { createPortal } from 'react-dom';
@@ -10,9 +10,9 @@ export const ease = [0.22, 1, 0.36, 1];
 export function Logo({ size = 30 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-label="Trade Pursuit">
-      <defs><linearGradient id="tp-logo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#4f46e5" /><stop offset="1" stopColor="#7c3aed" /></linearGradient></defs><rect width="32" height="32" rx="10" fill="url(#tp-logo)" />
-      <path d="M8 21.5l5.2-6.2 4.2 3.2L24 10" stroke="#fff" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="24" cy="10" r="2.2" fill="#fff" />
+      <defs><linearGradient id="tp-logo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#e8c98a" /><stop offset="1" stopColor="#9a7230" /></linearGradient></defs><rect width="32" height="32" rx="10" fill="url(#tp-logo)" />
+      <path d="M8 21.5l5.2-6.2 4.2 3.2L24 10" stroke="#14110b" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="24" cy="10" r="2.2" fill="#14110b" />
     </svg>
   );
 }
@@ -63,10 +63,14 @@ export function ChipGroup({ options, value = [], onChange, multi = true, tone, o
 }
 
 export function Field({ label, children, hint, right }) {
+  // A single input/select/textarea child gets tied to the label (screen readers, tapping the label)
+  const auto = useId();
+  const one = isValidElement(children) && ['input', 'select', 'textarea'].includes(children.type);
+  const id = one ? children.props.id || auto : undefined;
   return (
     <div className="field">
-      {label && <label className="row between"><span>{label}</span>{right}</label>}
-      {children}
+      {label && <label className="row between" htmlFor={id}><span>{label}</span>{right}</label>}
+      {one && !children.props.id ? cloneElement(children, { id }) : children}
       {hint && <span className="dim" style={{ fontSize: 12 }}>{hint}</span>}
     </div>
   );
