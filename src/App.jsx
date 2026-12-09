@@ -26,6 +26,14 @@ import Money from './pages/Money.jsx';
 import Payouts from './pages/Payouts.jsx';
 import Life from './pages/Life.jsx';
 import Access from './pages/Access.jsx';
+import Today from './pages/Today.jsx';
+import India from './pages/India.jsx';
+import Todos from './pages/Todos.jsx';
+import Discipline from './pages/Discipline.jsx';
+import Body from './pages/Body.jsx';
+import MyPages from './pages/MyPages.jsx';
+import Reminders from './components/Reminders.jsx';
+import { isNative } from './lib/native.js';
 import UpdateNotice from './components/UpdateNotice.jsx';
 
 // In-memory routing in the static preview, clean URLs when served by the API server.
@@ -50,10 +58,17 @@ export default function App() {
   return (
     <Router>
       <UpdateNotice />
+      {can('lifestyle') && <Reminders />}
       <Routes>
         <Route path="terminal/*" element={(canTerminal ? (<Suspense fallback={<div style={{ position: 'fixed', inset: 0, background: '#000', color: '#ffb000', display: 'grid', placeItems: 'center', fontFamily: 'monospace' }}>LOADING TERMINAL…</div>}><Terminal /></Suspense>) : <Navigate to="/" replace />)} />
         <Route element={<Layout />}>
-          <Route index element={<Dashboard />} />
+          <Route index element={isNative() && !sessionStorage.getItem('tp.home') ? <HomeOnce /> : <Dashboard />} />
+          <Route path="today" element={<Today />} />
+          <Route path="india" element={<India />} />
+          <Route path="todos" element={admin(<Todos />, 'lifestyle')} />
+          <Route path="discipline" element={admin(<Discipline />, 'lifestyle')} />
+          <Route path="body" element={admin(<Body />, 'lifestyle')} />
+          <Route path="pages" element={<MyPages />} />
           <Route path="journal" element={<Journal />} />
           <Route path="analytics" element={<Analytics />} />
           <Route path="propfirm" element={<Propfirm />} />
@@ -79,4 +94,10 @@ export default function App() {
       </Routes>
     </Router>
   );
+}
+
+/** In the iPhone app, the first screen after opening is Today */
+function HomeOnce() {
+  sessionStorage.setItem('tp.home', '1');
+  return <Navigate to="/today" replace />;
 }

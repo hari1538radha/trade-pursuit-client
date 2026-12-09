@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { SESSIONS, POS, NEG, EXIT_HOW, SL_MOVED, missingFields, guessExit } from '../lib/tradeFields.js';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowUp, ArrowDown, FileText, SlidersHorizontal, ImagePlus, Clipboard, Plus, X, Trash2, Check } from 'lucide-react';
+import { GuardGate, useGuard, gateOpen } from '../components/Guard.jsx';
 import { useApp } from '../store/AppContext.jsx';
 import { Sheet, Seg, ChipGroup, Field } from '../components/ui.jsx';
 import { cls } from '../lib/format.js';
@@ -23,6 +24,8 @@ const NUMS = ['entry', 'exit', 'pnl', 'size', 'plannedRR', 'realizedRR', 'stopLo
 
 export default function LogTrade({ open, onClose, trade, tab: startTab }) {
   const { saveTrade, deleteTrade, accounts, settings, updateUser, notify, importTrades, openModal, confirmAsk, scope, fundedIds, track } = useApp();
+  const gl = useGuard('GLOBAL');
+  const [why, setWhy] = useState('');
   const [tab, setTab] = useState('Advanced');
   const [f, setF] = useState(blank());
   const [saving, setSaving] = useState(false);
@@ -57,7 +60,8 @@ export default function LogTrade({ open, onClose, trade, tab: startTab }) {
     const noTrade = tab === 'No Trade Day';
     if (!noTrade && !trade && scope === 'funded' && !(f.accounts || []).some((x) => fundedIds.has(x))) return notify('Pick the funded account for this trade (or switch to Evals)');
     if (!noTrade && !trade) { const miss = missingFields(f); if (miss.length) return notify(`Still needed: ${miss.join(', ')}`); }
-    const body = { ...f, noTrade };
+    if (!noTrade && !trade && !gateOpen(gl, settings, why, f.date)) return notify('The guard is locked. Write why you took this trade first.');
+    const body = { ...f, noTrade, ...(!trade && why.trim() && { ruleBreak: why.trim() }) };
     for (const k of NUMS) { const n = parseFloat(String(body[k]).replace(/[$,]/g, '')); body[k] = Number.isFinite(n) ? n : null; }
     if (noTrade) { body.pnl = 0; body.symbol = ''; }
     else if (body.pnl == null) return notify('Add the P&L');
@@ -197,6 +201,7 @@ export default function LogTrade({ open, onClose, trade, tab: startTab }) {
               )}
             </motion.div>
           </AnimatePresence>
+          {!trade && tab !== 'No Trade Day' && <GuardGate market="GLOBAL" reason={why} setReason={setWhy} date={f.date} />}
           <div className="row sheet-foot" style={{ position: 'sticky', bottom: 0, padding: '14px 0', background: 'var(--sheet)', borderTop: '1px solid var(--line)', gap: 10, zIndex: 3 }}>
             {trade && <button className="btn danger" onClick={async () => { if (await confirmAsk('Delete this trade?')) { await deleteTrade(trade.id); notify('Trade deleted'); onClose(); } }}><Trash2 size={15} /> Delete</button>}
             <button className="btn primary grow" style={{ height: 52, fontSize: 16 }} disabled={saving} onClick={save}><Check size={17} /> {trade ? 'Save changes' : 'Log trade'}</button>

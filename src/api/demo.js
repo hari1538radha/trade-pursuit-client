@@ -344,6 +344,19 @@ export const demoApi = {
       for (const [k, v] of Object.entries(b)) { if (k === 'habits' || k === 'meals') d[k] = { ...(d[k] || {}), ...v }; else d[k] = v; }
       save(); return wait({ item: d });
     },
+    async challengeDay(cid, date, b) {
+      const c = (db.personal['life/challenges'] || []).find((x) => x.id === cid && x.user === me().id);
+      if (!c) throw fail(404, 'Not found');
+      if (b.kept) c.checks = { ...(c.checks || {}), [date]: [...new Set(b.kept)] };
+      if (b.note != null) c.notes = { ...(c.notes || {}), [date]: b.note };
+      save(); return wait({ item: c });
+    },
+    // The preview has no AI key: a rough local guess so the flow can be tried
+    async foodAi(b) {
+      const words = String(b.text || 'meal').split(/,| and /).map((x) => x.trim()).filter(Boolean).slice(0, 8);
+      return wait({ items: words.map((w) => ({ name: w, qty: '', meal: b.meal || 'snacks', kcal: 180, protein: 6, carbs: 25, fat: 6, src: 'ai' })), note: 'Preview: sample numbers. The live app asks Gemini.' });
+    },
+    async aiReview() { return wait({ headline: 'Preview: connect the live server with a Gemini key for a real review.', wins: [], fixes: [], tomorrow: [] }); },
   },
   admin: {
     async users() {

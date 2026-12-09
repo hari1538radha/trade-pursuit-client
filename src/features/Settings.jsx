@@ -4,6 +4,8 @@ import { User, ListChecks, Tags, ShieldAlert, Scale, Database, Lock, LogOut, X, 
 import { compressImage } from '../lib/image.js';
 import { Seg } from '../components/ui.jsx';
 import { flag } from '../pages/Leaderboard.jsx';
+import { DEFAULT_GUARD } from '../lib/discipline.js';
+import { DEFAULT_BROKER } from '../lib/india.js';
 import { useApp } from '../store/AppContext.jsx';
 import { Field, Toggle, ease } from '../components/ui.jsx';
 import { cls, initials } from '../lib/format.js';
@@ -132,14 +134,33 @@ function TagsTab() {
 
 function Guardrails() {
   const { settings, updateUser, notify } = useApp();
-  const [g, setG] = useState({ enabled: false, dailyLossLimit: 0, maxTradesPerDay: 0, ...(settings.guardrails || {}) });
+  const [g, setG] = useState({ ...DEFAULT_GUARD, ...(settings.guardrails || {}) });
+  const [b, setB] = useState({ ...DEFAULT_BROKER, ...(settings.india?.broker || {}) });
+  const [learn, setLearn] = useState(settings.learnGoal || 60);
+  const numIn = (k, set, obj) => (e) => set({ ...obj, [k]: +e.target.value.replace(/[^0-9.]/g, '') || 0 });
   return (
-    <div className="col" style={{ gap: 18, maxWidth: 520 }}>
-      <p className="muted" style={{ margin: 0 }}>Guardrails warn you in the Desk when a limit is hit. They never lock the app.</p>
-      <div className="row between card"><span>Guardrails on</span><Toggle on={g.enabled} onChange={(enabled) => setG({ ...g, enabled })} /></div>
-      <Field label="Daily loss limit ($)" hint="0 = off"><input className="input" inputMode="decimal" value={g.dailyLossLimit} onChange={(e) => setG({ ...g, dailyLossLimit: +e.target.value || 0 })} /></Field>
-      <Field label="Max trades per day" hint="0 = off"><input className="input" inputMode="numeric" value={g.maxTradesPerDay} onChange={(e) => setG({ ...g, maxTradesPerDay: +e.target.value || 0 })} /></Field>
-      <button className="btn primary" onClick={async () => { await updateUser({ settings: { guardrails: g } }); notify('Guardrails saved'); }}>Save</button>
+    <div className="col" style={{ gap: 16, maxWidth: 560 }}>
+      <p className="muted" style={{ margin: 0 }}>Rules you set while calm, enforced when you're not. Lock mode makes you write a reason before logging a trade past a limit; it is saved as a rule break and shows in Discipline.</p>
+      <div className="row between card"><span>Guard on</span><Toggle on={g.enabled} onChange={(enabled) => setG({ ...g, enabled })} /></div>
+      <div className="row between card"><span>Lock mode (not just a warning)</span><Toggle on={g.lock} onChange={(lock) => setG({ ...g, lock })} /></div>
+      <div className="grid" style={{ gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+        <Field label="Daily loss limit ($)" hint="USD journal · 0 = off"><input className="input" inputMode="decimal" value={g.dailyLossLimit} onChange={numIn('dailyLossLimit', setG, g)} /></Field>
+        <Field label="Max trades a day" hint="USD journal · 0 = off"><input className="input" inputMode="numeric" value={g.maxTradesPerDay} onChange={numIn('maxTradesPerDay', setG, g)} /></Field>
+        <Field label="Daily loss limit (₹)" hint="Indian markets · 0 = off"><input className="input" inputMode="decimal" value={g.inLossLimit} onChange={numIn('inLossLimit', setG, g)} /></Field>
+        <Field label="Max trades a day" hint="Indian markets · 0 = off"><input className="input" inputMode="numeric" value={g.inMaxTrades} onChange={numIn('inMaxTrades', setG, g)} /></Field>
+        <Field label="Losses in a row before a break" hint="0 = off"><input className="input" inputMode="numeric" value={g.maxLossStreak} onChange={numIn('maxLossStreak', setG, g)} /></Field>
+        <Field label="Break length (minutes)"><input className="input" inputMode="numeric" value={g.cooldownMin} onChange={numIn('cooldownMin', setG, g)} /></Field>
+      </div>
+      <h3 style={{ margin: '8px 0 0' }}>Indian broker</h3>
+      <p className="muted small" style={{ margin: 0 }}>Used to work out charges on Indian trades. STT, exchange, SEBI, stamp duty and GST are worked out from the current rates.</p>
+      <div className="grid" style={{ gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+        <Field label="Broker name"><input className="input" value={b.name} onChange={(e) => setB({ ...b, name: e.target.value.slice(0, 30) })} placeholder="Zerodha, Dhan, Upstox…" /></Field>
+        <Field label="Brokerage per order (₹)"><input className="input" inputMode="decimal" value={b.perOrder} onChange={numIn('perOrder', setB, b)} /></Field>
+        <Field label="Or % of order value, if lower" hint="intraday & futures · 0 = flat fee only"><input className="input" inputMode="decimal" value={b.pctCap} onChange={numIn('pctCap', setB, b)} /></Field>
+        <Field label="Free delivery (CNC)"><Toggle on={b.deliveryFree} onChange={(deliveryFree) => setB({ ...b, deliveryFree })} /></Field>
+      </div>
+      <Field label="Daily learning goal (minutes)" hint="backtest + study"><input className="input" inputMode="numeric" value={learn} onChange={(e) => setLearn(+e.target.value.replace(/\D/g, '') || 0)} /></Field>
+      <button className="btn primary" onClick={async () => { await updateUser({ settings: { guardrails: g, india: { ...(settings.india || {}), broker: b }, learnGoal: learn || 60 } }); notify('Saved'); }}>Save</button>
     </div>
   );
 }

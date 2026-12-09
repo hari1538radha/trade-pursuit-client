@@ -7,6 +7,7 @@ import App from './App.jsx';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/jetbrains-mono';
 import '@fontsource-variable/space-grotesk';
+import '@fontsource-variable/playfair-display'; // serif headings (Luxe theme)
 import './styles.css';
 import { warmUp } from './api/http.js';
 

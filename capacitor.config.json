@@ -1,0 +1,16 @@
+{
+  "appId": "com.tradepursuit.app",
+  "appName": "Trade Pursuit",
+  "webDir": "dist",
+  "backgroundColor": "#0b0b0d",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#0b0b0d",
+    "scheme": "Trade Pursuit"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "iconColor": "#D4B06A"
+    }
+  }
+}

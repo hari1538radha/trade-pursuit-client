@@ -168,6 +168,9 @@ export const httpApi = {
     importReview: () => req('POST', '/me/props/import-review'),
     days: (from) => req('GET', `/me/life/days${qs({ from })}`),
     saveDay: (date, b) => req('PUT', `/me/life/days/${date}`, b),
+    challengeDay: (id, date, b) => req('PUT', `/me/life/challenges/${id}/days/${date}`, b),
+    foodAi: (b) => req('POST', '/me/life/food-ai', b),
+    aiReview: (b) => req('POST', '/me/life/ai-review', b),
   },
   notes: {
     list: () => req('GET', '/notes'),
