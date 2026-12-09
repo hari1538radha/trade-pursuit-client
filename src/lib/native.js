@@ -57,21 +57,42 @@ export async function allowReminders() {
   return (await Notification.requestPermission()) === 'granted';
 }
 
+const LIST_ICON = { Trading: '📈', Learning: '📚', Health: '💪', Personal: '🌿', Work: '💼' };
+const REPEAT_TXT = { daily: 'every day', weekdays: 'weekdays', weekly: 'weekly' };
+/** The same title and text the server uses for push reminders */
+export function reminderText(t, more = 0) {
+  const icon = t.kind === 'reminder' ? '⏰' : LIST_ICON[t.list] || '✅';
+  const extra = [t.priority ? `⚑ ${['', 'Important', 'Must do'][t.priority]}` : '', REPEAT_TXT[t.repeat] || '', more ? `${more} more today` : ''].filter(Boolean).join(' · ');
+  return { title: `${icon} ${t.kind === 'reminder' ? 'Reminder' : t.list || 'To-do'}${t.time ? ` · ${t.time}` : ''}`, body: [t.title, t.note, extra].filter(Boolean).join('\n') };
+}
+export const SNOOZE_MINUTES = [5, 9, 10];
+let typesReady = false;
+async function actionTypes(N) {
+  if (typesReady) return;
+  await N.registerActionTypes({ types: [{ id: 'TODO', actions: [
+    ...SNOOZE_MINUTES.map((m) => ({ id: `snooze-${m}`, title: `Snooze ${m} min` })),
+    { id: 'done', title: '✓ Done' },
+  ] }] });
+  typesReady = true;
+}
+
 /**
- * Schedule (or re-schedule) the phone reminders for every to-do with a time and "remind" on.
- * Repeating ones repeat on the phone too. Safe to call after every change.
+ * Schedule (or re-schedule) the phone reminders for every to-do with a time and "remind" on,
+ * plus the morning brief and evening check-in. Repeating ones repeat on the phone too.
  */
-export async function syncReminders(todos) {
+export async function syncReminders(todos, notify = {}) {
   if (!isNative()) return;
   const N = await notif();
+  await actionTypes(N);
   const pending = (await N.getPending()).notifications || [];
-  if (pending.length) await N.cancel({ notifications: pending.map((p) => ({ id: p.id })) });
+  const ours = pending.filter((p) => !String(p.extra?.kind || '').startsWith('snooze'));
+  if (ours.length) await N.cancel({ notifications: ours.map((p) => ({ id: p.id })) });
   const list = [];
   const now = Date.now();
   for (const t of todos) {
     if (!t.remind || !t.time || (t.repeat === 'none' && t.done)) continue;
     const [h, m] = t.time.split(':').map(Number);
-    const base = { title: t.kind === 'reminder' ? 'Reminder' : 'To-do', body: t.title, extra: { todo: t.id } };
+    const base = { ...reminderText(t), actionTypeId: 'TODO', extra: { todo: t.id, kind: 'todo' }, threadIdentifier: 'todos' };
     if (t.repeat === 'daily') list.push({ ...base, id: nid(t.id), schedule: { on: { hour: h, minute: m }, allowWhileIdle: true } });
     else if (t.repeat === 'weekdays') for (let wd = 2; wd <= 6; wd++) list.push({ ...base, id: nid(t.id, wd), schedule: { on: { weekday: wd, hour: h, minute: m }, allowWhileIdle: true } });
     else if (t.repeat === 'weekly' && t.date) list.push({ ...base, id: nid(t.id), schedule: { on: { weekday: parseYmd(t.date).getDay() + 1, hour: h, minute: m }, allowWhileIdle: true } });
@@ -80,22 +101,56 @@ export async function syncReminders(todos) {
       if (at.getTime() > now) list.push({ ...base, id: nid(t.id), schedule: { at, allowWhileIdle: true } });
     }
   }
+  const daily = (key, on, hm, title, body, url) => {
+    if (!on || !/^\d{2}:\d{2}$/.test(hm || '')) return;
+    list.push({ id: nid(key), title, body, extra: { kind: key, url }, schedule: { on: { hour: +hm.slice(0, 2), minute: +hm.slice(3, 5) }, allowWhileIdle: true } });
+  };
+  daily('morning', notify.brief, notify.morning || '08:30', '☀️ Good morning', 'Your to-dos, monk mode day and today’s high-impact news. Tap to plan the day.', '/today');
+  daily('evening', notify.checkin, notify.evening || '21:30', '🌙 Evening check-in', 'Tick your monk-mode rules, close your to-dos and journal today’s trades.', '/discipline');
   if (list.length) await N.schedule({ notifications: list.slice(0, 60) }); // iOS keeps at most 64 pending
 }
 
-/** In the browser: a reminder that fires while the page is open */
+/** Snooze on the phone itself (Xcode app) */
+export async function snoozeLocal(t, minutes) {
+  const N = await notif();
+  await actionTypes(N);
+  const txt = reminderText(t);
+  await N.schedule({ notifications: [{ id: nid(t.id, `s${Date.now()}`), title: `${txt.title.replace(/ · \d{2}:\d{2}$/, '')} · snoozed ${minutes} min`, body: txt.body, actionTypeId: 'TODO', extra: { todo: t.id, kind: 'snooze' }, schedule: { at: new Date(Date.now() + minutes * 60000), allowWhileIdle: true } }] });
+}
+
+/** A one-off local notification (Xcode app), e.g. "cool-down over" */
+export async function notifyLocalAt(key, at, title, body, url = '/today') {
+  if (!isNative()) return;
+  const N = await notif();
+  await N.cancel({ notifications: [{ id: nid(key) }] }).catch(() => {});
+  if (at.getTime() > Date.now()) await N.schedule({ notifications: [{ id: nid(key), title, body, extra: { kind: key, url }, schedule: { at, allowWhileIdle: true } }] });
+}
+
+/** Buttons and taps on phone notifications → { action, todo, url } */
+export async function onNotificationAction(cb) {
+  if (!isNative()) return () => {};
+  const N = await notif();
+  const h = await N.addListener('localNotificationActionPerformed', (e) => cb({ action: e.actionId, todo: e.notification?.extra?.todo, url: e.notification?.extra?.url }));
+  return () => h.remove();
+}
+
+/** In the browser: a reminder that comes due while the app is open (checked now and every 20 s) */
 export function webReminderTimer(todos, onFire) {
-  if (isNative() || !('Notification' in window)) return () => {};
-  const id = setInterval(() => {
-    const d = new Date(), hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, day = ymd(d);
+  if (isNative()) return () => {}; // the phone app gets real notifications
+  const check = () => {
+    const d = new Date(), day = ymd(d), now = d.getHours() * 60 + d.getMinutes();
     for (const t of todos) {
-      const key = `tp.fired.${t.id}.${day}.${hm}`;
-      if (!t.remind || t.time !== hm || localStorage.getItem(key)) continue;
+      if (!t.remind || !/^\d{2}:\d{2}$/.test(t.time || '')) continue;
+      const at = +t.time.slice(0, 2) * 60 + +t.time.slice(3, 5);
+      const key = `tp.fired.${t.id}.${day}.${t.time}`;
+      if (now < at || now - at > 2 || localStorage.getItem(key)) continue;
       localStorage.setItem(key, '1');
       // (with web push on, the server sends the real notification; this is the in-app nudge)
-      try { if (Notification.permission === 'granted' && !navigator.serviceWorker?.controller) new Notification(t.title, { body: t.note || 'Reminder' }); } catch { /* iOS has no Notification constructor */ }
+      try { if ('Notification' in window && Notification.permission === 'granted' && !navigator.serviceWorker?.controller) new Notification(t.title, { body: t.note || 'Reminder' }); } catch { /* iOS has no Notification constructor */ }
       onFire?.(t);
     }
-  }, 20_000);
+  };
+  check();
+  const id = setInterval(check, 20_000);
   return () => clearInterval(id);
 }

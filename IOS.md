@@ -5,7 +5,7 @@ There are two ways to run it. Both use the same account and data.
 ## A. Home Screen app (no Mac needed)
 1. On the iPhone, open your Trade Pursuit site (the Vercel address) in **Safari**.
 2. Tap **Share** → **Add to Home Screen** → **Add**. Open it from the new icon.
-3. Go to **To-do** → **Enable reminders** → **Allow**. Reminders with a time now arrive on the lock screen, even with the app closed (iOS 16.4+).
+3. Go to **To-do** → **Enable reminders** → **Allow**. Reminders with a time now arrive on the lock screen, even with the app closed (iOS 16.4+). Tap a reminder to snooze it 5, 9 or 10 minutes or mark it done. Turn on the morning brief and evening check-in under it.
 
 For reminders the server needs VAPID keys (see the server README) and must be awake at reminder time. On Render's free plan, point a free uptime pinger (for example cron-job.org) at `https://<your-api>.onrender.com/api/health` every 10 minutes. A reminder missed while the server slept is still sent if it wakes within 15 minutes.
 
@@ -40,6 +40,17 @@ In Xcode:
 npm run ios:sync     # rebuild and copy into the iOS project, then press Run in Xcode
 ```
 
+## Dynamic Island and Lock Screen (Live Activity)
+The app shows a cool-down countdown on the Dynamic Island after losses in a row, and, if you switch it on (To-do → Daily notes → Dynamic Island), today's P&L, trades and guard state. This needs a small widget extension, added once in Xcode:
+1. In Xcode: **File → New → Target… → Widget Extension**. Name it `TradePursuitWidget`, tick **Include Live Activity**, untick Configuration Intent, **Finish**, then **Activate** if asked.
+2. Select the new target → **General** → set **Minimum Deployments** to iOS 16.2 or later.
+3. In the new `TradePursuitWidget` folder, delete the Swift files Xcode generated.
+4. Drag the three files from `ios/LiveActivity/` into that folder (`TradePursuitLiveActivity.swift`, `TradePursuitWidgetBundle.swift`, `GenericAttributes.swift`). Tick **Copy items if needed** and, under targets, tick **TradePursuitWidget** only.
+5. **Product → Clean Build Folder**, then Run on your iPhone.
+6. iPhone Settings → Trade Pursuit → make sure **Live Activities** is on.
+
+`Info.plist` already has `NSSupportsLiveActivities`. Live Activities need iOS 16.2+; the Dynamic Island itself is on iPhone 14 Pro and newer (your 17 Pro has it).
+
 ## Server
 The API already accepts requests from the app (`capacitor://localhost`). For the AI food log and coach review, add on Render:
 - `GEMINI_API_KEY` from https://aistudio.google.com/apikey
@@ -49,4 +60,4 @@ The API already accepts requests from the app (`capacitor://localhost`). For the
 Open **Body** → **Apple Health**. iOS asks once which data to share; allow Steps, Walking + Running Distance, Active Energy and Weight. Nothing is written to Apple Health. To change access later: iPhone Settings → Health → Data Access & Devices → Trade Pursuit.
 
 ## Reminders
-Turn on **Remind me** on a to-do with a time. iOS asks for permission the first time. Repeating to-dos repeat on the phone too. iOS keeps at most 64 scheduled reminders per app; the app schedules the next 60.
+Turn on **Remind me** on a to-do with a time. iOS asks for permission the first time. Repeating to-dos repeat on the phone too. Each reminder has **Snooze 5 / 9 / 10 min** and **Done** buttons (long-press the notification). Morning brief and evening check-in are in To-do → Daily notes. iOS keeps at most 64 scheduled reminders per app; the app schedules the next 60.

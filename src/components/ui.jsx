@@ -163,7 +163,11 @@ export function BigTitle({ children, tagline }) {
   );
 }
 
+// Phones and tablets: no scroll-in animations (they cost frames on every page change)
+export const TOUCH = typeof window !== 'undefined' && window.matchMedia?.('(hover: none) and (pointer: coarse)').matches;
+
 export function Reveal({ children, delay = 0, className, style }) {
+  if (TOUCH) return <div className={className} style={style}>{children}</div>;
   return (
     <motion.div className={className} style={style} initial={{ opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-40px' }} transition={{ duration: 0.55, delay, ease }}>
       {children}

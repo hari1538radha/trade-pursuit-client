@@ -2,6 +2,10 @@
 // The server sends each reminder at its time, so it arrives even when the phone is locked.
 import { isNative } from './native.js';
 
+// The worker calls the API for notification buttons, so it gets the API address in its URL
+const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '') + '/api';
+const SW = `/sw.js?api=${encodeURIComponent(API)}`;
+
 export const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 export const isStandalone = () => window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true;
 export const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -9,7 +13,7 @@ export const pushSupported = () => 'serviceWorker' in navigator && 'PushManager'
 /** Register the service worker early (it's tiny and doesn't cache anything) */
 export function registerWorker() {
   if (isNative() || !('serviceWorker' in navigator) || import.meta.env.VITE_DEMO === 'true') return;
-  navigator.serviceWorker.register('/sw.js').catch(() => {});
+  navigator.serviceWorker.register(SW).catch(() => {});
 }
 
 const b64ToBytes = (b64) => {
@@ -38,7 +42,7 @@ export async function enablePush(api) {
   if (!key) throw new Error('Reminders are not set up on the server yet (VAPID keys missing).');
   const perm = await Notification.requestPermission();
   if (perm !== 'granted') throw new Error(perm === 'denied' ? 'Notifications are blocked. Turn them on in Settings → Notifications → Trade Pursuit.' : 'Notifications were not allowed.');
-  const reg = await navigator.serviceWorker.register('/sw.js');
+  const reg = await navigator.serviceWorker.register(SW);
   await navigator.serviceWorker.ready;
   let sub = await reg.pushManager.getSubscription();
   if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(key) });

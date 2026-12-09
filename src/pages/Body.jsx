@@ -225,9 +225,23 @@ function FoodLog({ day, onChange, api, notify }) {
         })}
         {!foods.length && <p className="muted small" style={{ margin: 0 }}>Type what you ate or snap a photo. The AI fills calories and macros; tap a number to correct it.</p>}
       </div>
+      <AiCheck api={api} />
       {manual ? <ManualFood meal={meal} onAdd={(f) => { onChange([...foods, f]); setManual(false); }} onCancel={() => setManual(false)} />
         : <button className="btn ghost sm" style={{ marginTop: 6 }} onClick={() => setManual(true)}><Plus size={14} /> Add by hand</button>}
     </Reveal>
+  );
+}
+
+/** "Is the AI working?" — asks the server, which tries the key and tells you exactly what's wrong */
+export function AiCheck({ api }) {
+  const [s, setS] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const run = async () => { setBusy(true); try { setS(await api.personal.aiStatus()); } catch (e) { setS({ ok: false, error: e.message }); } finally { setBusy(false); } };
+  return (
+    <div className="ai-check small">
+      <button className="link-btn" onClick={run} disabled={busy}>{busy ? 'Checking AI…' : 'Check AI connection'}</button>
+      {s && <span className={s.ok ? 'pos' : 'neg'}> {s.ok ? `✓ Working (${s.model})` : `✕ ${s.error}`}</span>}
+    </div>
   );
 }
 

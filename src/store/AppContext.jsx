@@ -2,6 +2,10 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { api, getToken, setToken } from '../api/index.js';
 import { can, canAnyTerminal } from '../lib/access.js';
 import { ymd } from '../lib/dates.js';
+import { tradeMistakes } from '../lib/mistakes.js';
+import { guardStatus } from '../lib/discipline.js';
+import { notifyLocalAt } from '../lib/native.js';
+import { islandCooldown } from '../lib/island.js';
 
 const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);
@@ -113,6 +117,20 @@ export function AppProvider({ children }) {
     api.auth.update({ settings: { scope: s } }).catch(() => {});
   };
 
+  // Live mistakes: checked the moment a new trade is saved, shown as a pop-up
+  const [mistakeAlert, setMistakeAlert] = useState(null);
+  const afterSave = (trade, list) => {
+    const same = list.filter((t) => (t.market || 'GLOBAL') === (trade.market || 'GLOBAL') && (t.mode || 'live') === (trade.mode || 'live'));
+    setMistakeAlert({ trade, mistakes: tradeMistakes(trade, same, user?.settings), at: Date.now() });
+    // A cool-down just started: say when it ends (push / phone) and show it on the Dynamic Island
+    const g = guardStatus(same, user?.settings, trade.market || 'GLOBAL');
+    if (g.state === 'cooldown' && g.until) {
+      const body = `${g.streak} losses in a row. Breathe, re-read your plan. Only A+ setups from here.`;
+      api.push?.later?.({ at: g.until.toISOString(), title: '⏳ Cool-down over', body, url: '/today', key: 'cooldown' }).catch(() => {});
+      notifyLocalAt('cooldown', g.until, '⏳ Cool-down over', body).catch(() => {});
+      islandCooldown(g.until, g.streak, trade.market).catch(() => {});
+    }
+  };
   const saveTrade = async (data, id) => {
     if (id) {
       const { trade } = await api.trades.update(id, data);
@@ -121,6 +139,7 @@ export function AppProvider({ children }) {
     }
     const { trade } = await api.trades.create({ mode, ...data });
     setAllTrades((ts) => [trade, ...ts]);
+    afterSave(trade, [trade, ...allTrades]);
     return trade;
   };
   const deleteTrade = async (id) => { await api.trades.remove(id); setAllTrades((ts) => ts.filter((t) => t.id !== id)); };
@@ -149,7 +168,7 @@ export function AppProvider({ children }) {
     api, user, booting, waking, theme, setTheme, toggleTheme, trades, indiaTrades, hiddenPages, allTrades, accounts, mode, setMode, hidePnl, toggleHide,
     scope, setScope, scoped, inScope, fundedIds, scopeAccounts, track, usdInr: user?.settings?.finance?.usdInr || 94.4,
     signIn, signInToken, signOut, updateUser, loadData, saveTrade, deleteTrade, importTrades,
-    addAccounts, updateAccount, removeAccount, notify, toast, modal,
+    addAccounts, updateAccount, removeAccount, notify, toast, modal, mistakeAlert, closeMistake: () => setMistakeAlert(null),
     openModal: (type, props = {}) => setModal({ type, props }), closeModal: () => setModal(null),
     ask, confirmAsk: (msg, type) => new Promise((resolve) => setAsk({ msg, type, resolve })), closeAsk: (v) => { ask?.resolve(v); setAsk(null); },
     settings: user?.settings || {}, breakEven: user?.settings?.breakEven || 0,

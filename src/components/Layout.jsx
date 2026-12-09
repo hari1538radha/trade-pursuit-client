@@ -3,13 +3,15 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Menu, Home, PlusCircle, UserRound, X, PanelsTopLeft, LayoutGrid, BookOpen, Target, BarChart3, Building2, NotebookPen, GraduationCap, Leaf, FileDown, Activity, LineChart, Newspaper, Gem, Sigma, Monitor, Users, HandCoins, Wallet, HeartPulse, Sun, Moon, ChevronsLeft, ChevronsRight, Trophy, ChevronDown, Settings, KeyRound, Plus, Pencil, ArrowUpRight, ArrowDownRight, ShieldAlert, LogOut, SlidersHorizontal, LayoutDashboard, Check, RotateCcw } from 'lucide-react';
 import { useApp } from '../store/AppContext.jsx';
-import { Logo, Seg, Toggle, Money, Dialog, Field, Toast, SymbolIcon, ease } from './ui.jsx';
+import { Logo, Seg, Toggle, Money, Dialog, Field, Toast, SymbolIcon, ease, TOUCH } from './ui.jsx';
+import SwipeBack from './SwipeBack.jsx';
+import IslandSync from './IslandSync.jsx';
 import { cls, initials, money, usd, kfmt } from '../lib/format.js';
 import { today, dayMonth, shortDate } from '../lib/dates.js';
 import { accountMetrics } from '../lib/firms.js';
 import Modals from '../features/Modals.jsx';
 import DailyNudge from './DailyNudge.jsx';
-import CoachDock from './CoachDock.jsx';
+import MistakePop from './MistakePop.jsx';
 import WeekTicker from './WeekTicker.jsx';
 import AutoPass from './AutoPass.jsx';
 import QuotePop from './QuotePop.jsx';
@@ -118,9 +120,14 @@ export default function Layout() {
         <main className="main">
           <div className="main-card" ref={mainRef}>
             {/* Plain keyed fade-in (no exit animation): AnimatePresence "wait" could leave a page blank */}
-            <motion.div key={loc.pathname} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, ease }} style={{ position: 'relative', zIndex: 1 }}>
-              <Outlet />
-            </motion.div>
+            {TOUCH ? (
+              // Phones: a quick GPU fade, nothing that fights the swipe-back
+              <div key={loc.pathname} className="page-in" style={{ position: 'relative', zIndex: 1 }}><Outlet /></div>
+            ) : (
+              <motion.div key={loc.pathname} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, ease }} style={{ position: 'relative', zIndex: 1 }}>
+                <Outlet />
+              </motion.div>
+            )}
           </div>
         </main>
         {!wide && <Rail open={railOpen} toggle={() => setRail((o) => !o)} />}
@@ -140,7 +147,9 @@ export default function Layout() {
       <Modals />
       <DailyNudge />
       <DuePayouts />
-      <CoachDock />
+      <MistakePop />
+      <SwipeBack target={mainRef} />
+      <IslandSync />
       <QuotePop />
       <Toast />
       <AnimatePresence>
@@ -201,7 +210,7 @@ function TabBar({ drawer, setDrawer }) {
           <motion.div className="overlay drawer-overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setDrawer(false)}>
             <motion.aside className="drawer" initial={{ x: -320 }} animate={{ x: 0 }} exit={{ x: -320 }} transition={{ type: 'spring', stiffness: 380, damping: 38 }} onClick={(e) => e.stopPropagation()} aria-label="All pages">
               <div className="drawer-head">
-                <span className="avatar">{initials(user.displayName)}</span>
+                <span className="avatar">{user.settings?.avatar ? <img src={user.settings.avatar} alt="" /> : initials(user.displayName)}</span>
                 <div style={{ minWidth: 0 }}><b>{user.displayName}</b><div className="muted small">@{user.username}</div></div>
                 <button className="icon-btn ghost-ico" onClick={() => setDrawer(false)} aria-label="Close menu" style={{ marginLeft: 'auto' }}><X size={20} /></button>
               </div>

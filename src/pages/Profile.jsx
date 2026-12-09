@@ -1,15 +1,18 @@
-import { useMemo } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Flame, BarChart3, CalendarRange, SquareCheckBig, Heart, IndianRupee, HandCoins, Bookmark, ListChecks } from 'lucide-react';
+import { Camera, Trash2, Flame, BarChart3, CalendarRange, SquareCheckBig, Heart, IndianRupee, HandCoins, Bookmark, ListChecks } from 'lucide-react';
 import { useApp } from '../store/AppContext.jsx';
 import { tradingSides } from '../lib/discipline.js';
+import { compressImage } from '../lib/image.js';
+import { Dialog, Field } from '../components/ui.jsx';
 import { initials, cls } from '../lib/format.js';
 
 /** You: who you are as a trader (from your own trades) and every report in one place */
 export default function Profile() {
-  const { user, trades, indiaTrades, openModal, can, hiddenPages } = useApp();
+  const { user, trades, indiaTrades, openModal, can, hiddenPages, settings } = useApp();
+  const [edit, setEdit] = useState(false);
   const sides = useMemo(() => tradingSides([...trades, ...indiaTrades]), [trades, indiaTrades]);
-  const role = user.role === 'superadmin' ? 'Trader · owner' : user.role === 'admin' ? 'Trader · admin' : 'Trader';
+  const role = settings.tagline || (user.role === 'superadmin' ? 'Trader · owner' : user.role === 'admin' ? 'Trader · admin' : 'Trader');
   const reports = [
     { tone: 'lav', icon: BarChart3, title: 'Analytics report', text: 'Win rate, R, sessions and setups', to: '/analytics', mark: true },
     { tone: 'mint', icon: CalendarRange, title: 'Monthly report', text: 'PDF of any month or week', onClick: () => openModal('report'), mark: true },
@@ -24,13 +27,13 @@ export default function Profile() {
       <div className="profile-curve" aria-hidden="true" />
       <div className="profile-top">
         <div className="profile-avatar">
-          <span>{initials(user.displayName)}</span>
+          {settings.avatar ? <img src={settings.avatar} alt="" /> : <span>{initials(user.displayName)}</span>}
           <i className="profile-badge"><Flame size={18} /></i>
         </div>
         <div style={{ minWidth: 0 }}>
           <h1 className="profile-name">{user.displayName}</h1>
           <div className="muted">{role}</div>
-          <button className="link-btn" onClick={() => openModal('settings')}>Change profile</button>
+          <button className="link-btn" onClick={() => setEdit(true)}>Change profile</button>
         </div>
       </div>
 
@@ -60,6 +63,39 @@ export default function Profile() {
             : <button key={r.title} onClick={r.onClick} className={cls('report-card', `soft-${r.tone}`, `rc-${r.tone}`)}>{body}</button>;
         })}
       </div>
+      <EditProfile open={edit} onClose={() => setEdit(false)} openSettings={() => { setEdit(false); openModal('settings'); }} />
     </div>
+  );
+}
+
+function EditProfile({ open, onClose, openSettings }) {
+  const { user, settings, updateUser, notify } = useApp();
+  const [f, setF] = useState(null);
+  const file = useRef(null);
+  if (open && !f) setF({ name: user.displayName, tagline: settings.tagline || '', avatar: settings.avatar || '' });
+  if (!open && f) setF(null);
+  if (!f) return <Dialog open={false} onClose={onClose} />;
+  const pick = async (fl) => { if (!fl) return; try { setF((x) => ({ ...x, avatar: '' })); const url = await compressImage(fl, 320, 0.82); setF((x) => ({ ...x, avatar: url })); } catch { notify("Couldn't read that photo"); } };
+  const save = async () => {
+    try { await updateUser({ displayName: f.name.trim() || user.displayName, settings: { tagline: f.tagline.trim().slice(0, 60), avatar: f.avatar || null } }); notify('Profile saved'); onClose(); }
+    catch (e) { notify(e.message); }
+  };
+  return (
+    <Dialog open onClose={onClose} title="Edit profile">
+      <div className="col" style={{ gap: 14 }}>
+        <div className="row" style={{ gap: 14 }}>
+          <div className="profile-avatar sm">{f.avatar ? <img src={f.avatar} alt="" /> : <span>{initials(f.name || user.displayName)}</span>}</div>
+          <div className="col" style={{ gap: 6 }}>
+            <button className="btn sm" onClick={() => file.current?.click()}><Camera size={14} /> {f.avatar ? 'Change photo' : 'Add photo'}</button>
+            {f.avatar && <button className="btn sm ghost" onClick={() => setF({ ...f, avatar: '' })}><Trash2 size={14} /> Remove</button>}
+            <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
+          </div>
+        </div>
+        <Field label="Name"><input className="input" value={f.name} maxLength={40} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+        <Field label="Under your name" hint="e.g. Gold scalper · NIFTY options"><input className="input" value={f.tagline} maxLength={60} onChange={(e) => setF({ ...f, tagline: e.target.value })} /></Field>
+        <button className="link-btn" style={{ alignSelf: 'flex-start' }} onClick={openSettings}>Password, guardrails and other settings</button>
+        <div className="row" style={{ gap: 8, justifyContent: 'flex-end' }}><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" onClick={save}>Save</button></div>
+      </div>
+    </Dialog>
   );
 }

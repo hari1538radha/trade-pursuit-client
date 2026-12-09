@@ -171,12 +171,16 @@ export const httpApi = {
     challengeDay: (id, date, b) => req('PUT', `/me/life/challenges/${id}/days/${date}`, b),
     foodAi: (b) => req('POST', '/me/life/food-ai', b),
     aiReview: (b) => req('POST', '/me/life/ai-review', b),
+    aiStatus: () => req('GET', '/me/life/ai-status'),
   },
   push: {
     key: () => req('GET', '/push/key'),
     subscribe: (b) => req('POST', '/push/subscribe', b),
     unsubscribe: (b) => req('POST', '/push/unsubscribe', b),
     test: () => req('POST', '/push/test'),
+    snooze: (id, minutes) => req('POST', '/push/snooze', { id, minutes }),
+    later: (b) => req('POST', '/push/later', b),
+    cancelLater: (key) => req('POST', '/push/later/cancel', { key }),
   },
   notes: {
     list: () => req('GET', '/notes'),

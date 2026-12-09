@@ -5,6 +5,7 @@ import { useApp } from '../store/AppContext.jsx';
 import { Seg, Field, Dialog, Reveal, Empty } from '../components/ui.jsx';
 import { monkProgress, MONK_PRESETS, learnStats, LEARN_KINDS, tiltReport, guardOf } from '../lib/discipline.js';
 import { inr } from '../lib/india.js';
+import { AiCheck } from './Body.jsx';
 import { today, addDays, dayMonth } from '../lib/dates.js';
 import { cls, money } from '../lib/format.js';
 
@@ -292,6 +293,7 @@ function TradingMind() {
       <Reveal className="card">
         <div className="row between"><h3 className="serif" style={{ margin: 0 }}><Brain size={17} /> Coach review</h3>
           <button className="btn sm primary" onClick={askAI} disabled={busy}><Sparkles size={14} /> {busy ? 'Thinking…' : review ? 'Review again' : 'Review my last ' + days + ' days'}</button></div>
+        {!review && <AiCheck api={api} />}
         {!review && <p className="muted small" style={{ marginTop: 10 }}>Gemini reads your trading, monk mode and learning numbers (no notes or screenshots) and gives a short, blunt review with three actions for tomorrow.</p>}
         {review && (
           <div className="col" style={{ gap: 10, marginTop: 12 }}>

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { BellRing, BellOff, Share, SquarePlus, Send } from 'lucide-react';
+import { BellRing, BellOff, Share, SquarePlus, Send, Sunrise, MoonStar, Smartphone } from 'lucide-react';
+import { Toggle } from './ui.jsx';
+import { isNative } from '../lib/native.js';
 import { useApp } from '../store/AppContext.jsx';
 import { pushState, enablePush, disablePush } from '../lib/push.js';
 
@@ -10,7 +12,8 @@ export default function PushCard() {
   const [busy, setBusy] = useState(false);
   const refresh = () => pushState().then(setState).catch(() => setState('unsupported'));
   useEffect(() => { refresh(); }, []);
-  if (!state || state === 'native') return null;
+  if (!state) return null;
+  if (state === 'native') return <DailyNotes />;
   const run = (f, msg) => async () => {
     setBusy(true);
     try { await f(); if (msg) notify(msg); } catch (e) { notify(e.message); } finally { setBusy(false); refresh(); }
@@ -44,6 +47,38 @@ export default function PushCard() {
           {state === 'on' && <button className="btn ghost" disabled={busy} onClick={run(() => disablePush(api), 'Reminders off for this device')}>Turn off</button>}
         </div>
       )}
+      {state === 'on' && <DailyNotes inner />}
     </div>
   );
+}
+
+/** Morning brief and evening check-in: times and on/off, saved to your account */
+function DailyNotes({ inner }) {
+  const { settings, updateUser, notify } = useApp();
+  const n = { brief: false, checkin: false, morning: '08:30', evening: '21:30', ...(settings.notify || {}) };
+  const save = async (p) => { try { await updateUser({ settings: { notify: { ...n, ...p } } }); } catch (e) { notify(e.message); } };
+  const rows = [
+    ['brief', 'morning', Sunrise, 'Morning brief', 'To-dos, monk mode day and today’s high-impact news'],
+    ['checkin', 'evening', MoonStar, 'Evening check-in', 'Rules kept, open to-dos, journal reminder'],
+  ];
+  const body = (
+    <div className="col" style={{ gap: 8, marginTop: inner ? 14 : 0 }}>
+      {rows.map(([k, t, I, label, hint]) => (
+        <div key={k} className="row between notes-row">
+          <span className="row" style={{ gap: 10, minWidth: 0 }}><I size={18} className="blue" /><span style={{ minWidth: 0 }}><b>{label}</b><span className="muted small" style={{ display: 'block' }}>{hint}</span></span></span>
+          <span className="row" style={{ gap: 8, flex: 'none' }}>
+            <input type="time" className="input mini-time" value={n[t]} aria-label={`${label} time`} onChange={(e) => save({ [t]: e.target.value })} disabled={!n[k]} />
+            <Toggle on={n[k]} onChange={(v) => save({ [k]: v })} />
+          </span>
+        </div>
+      ))}
+      {isNative() && (
+        <div className="row between notes-row">
+          <span className="row" style={{ gap: 10, minWidth: 0 }}><Smartphone size={18} className="blue" /><span><b>Dynamic Island</b><span className="muted small" style={{ display: 'block' }}>Today’s P&amp;L, trades and guard; cool-downs count down there</span></span></span>
+          <Toggle on={!!n.island} onChange={(v) => save({ island: v })} />
+        </div>
+      )}
+    </div>
+  );
+  return inner ? body : <div className="card soft-lav">{body}</div>;
 }

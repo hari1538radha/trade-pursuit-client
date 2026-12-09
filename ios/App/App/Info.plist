@@ -58,5 +58,7 @@
 	<string>Pick a photo of your meal so the AI can estimate calories.</string>
 	<key>UIStatusBarStyle</key>
 	<string>UIStatusBarStyleDarkContent</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 </dict>
 </plist>

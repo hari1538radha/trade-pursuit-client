@@ -356,6 +356,7 @@ export const demoApi = {
       const words = String(b.text || 'meal').split(/,| and /).map((x) => x.trim()).filter(Boolean).slice(0, 8);
       return wait({ items: words.map((w) => ({ name: w, qty: '', meal: b.meal || 'snacks', kcal: 180, protein: 6, carbs: 25, fat: 6, src: 'ai' })), note: 'Preview: sample numbers. The live app asks Gemini.' });
     },
+    async aiStatus() { return wait({ configured: false, ok: false, error: 'Preview: AI runs on the live server.' }); },
     async aiReview() { return wait({ headline: 'Preview: connect the live server with a Gemini key for a real review.', wins: [], fixes: [], tomorrow: [] }); },
   },
   push: {
@@ -363,6 +364,9 @@ export const demoApi = {
     async subscribe() { throw fail(503, 'Reminders need the live server'); },
     async unsubscribe() { return wait({ ok: true }); },
     async test() { throw fail(503, 'Reminders need the live server'); },
+    async snooze(_id, minutes) { return wait({ at: new Date(Date.now() + minutes * 60000).toISOString() }); },
+    async later() { return wait({ ok: true }); },
+    async cancelLater() { return wait({ ok: true }); },
   },
   admin: {
     async users() {
