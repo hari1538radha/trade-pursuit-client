@@ -1,3 +1,4 @@
+import { useLocation } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { BellRing, X, Plus, CalendarOff, Clock } from 'lucide-react';
@@ -15,6 +16,7 @@ const write = (v) => localStorage.setItem(KEY, JSON.stringify(v));
  * "Later" snoozes it for 2 hours.
  */
 export default function DailyNudge() {
+  const onJournal = ['/', '/today', '/journal'].includes(useLocation().pathname);
   const { allTrades, openModal, modal } = useApp();
   const [show, setShow] = useState(false);
   const [tick, setTick] = useState(0);
@@ -32,7 +34,7 @@ export default function DailyNudge() {
   }, [logged, d, tick]);
 
   const close = (patch) => { write({ ...read(), ...patch }); setShow(false); };
-  const visible = show && !modal; // never on top of an open sheet
+  const visible = show && !modal && onJournal; // never on top of an open sheet
 
   return (
     <AnimatePresence>

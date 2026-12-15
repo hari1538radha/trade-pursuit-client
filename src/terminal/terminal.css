@@ -518,3 +518,26 @@
 .t-csm-bg{position:fixed;inset:0;z-index:69;background:rgba(5,8,15,.55);backdrop-filter:blur(3px);animation:tfade .2s}
 .t-csm-full{position:fixed!important;inset:24px;z-index:70;overflow:auto;animation:tpop .2s ease both}
 .t-csm-full{background:var(--panel)!important;box-shadow:0 30px 80px -20px rgba(0,0,0,.6)!important}
+.term .tp-mobile-module {display:none}
+.term .t-nav {background:#0e1a31;scrollbar-color:#384765 #0e1a31}
+.term .t-nav .t-navh {color:#93a8c7}
+.term .t-nav button,.term .t-nav button svg {color:#c7d5ec}
+.term .t-nav button b {color:#a5b9d9;background:#21324e}
+.term .t-nav button:hover {background:#233654;color:white}
+.term .t-nav button.on,.term .t-nav button.on:hover {background:#315efb;color:white}
+.term .t-nav button.on svg,.term .t-nav button.on b {color:white}
+.term .t-nav button.on b {background:#ffffff22}
+.term .t-nav button.on:before {display:none}
+@media screen { .term .t-pb:has(table) {overflow-x:auto} }
+.term .t-cmd input {border-radius:9px}
+@media(max-width:820px) {
+ .term .tp-mobile-module {display:block;width:100%;margin-bottom:10px;min-height:40px}
+ .term .t-nav {display:none}
+ .term .t-top {flex-wrap:wrap;height:auto;gap:6px}
+ .term .t-top .t-cmd {min-width:125px}
+}
+@media print {
+ .term,.term .t-main,.term .t-body,.term .t-screen {position:static;display:block;overflow:visible;height:auto;width:100%;print-color-adjust:exact}
+ .term .t-top,.term .t-nav,.term .t-tape,.term .t-foot,.term .tp-mobile-module {display:none}
+ .term .t-panel {break-inside:avoid}
+}

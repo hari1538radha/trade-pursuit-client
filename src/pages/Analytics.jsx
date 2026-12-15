@@ -1,3 +1,5 @@
+import { tradeRecords } from '../lib/records.js';
+import ExportRows from '../components/ExportRows.jsx';
 import { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Eye, EyeOff, Lightbulb } from 'lucide-react';
@@ -54,7 +56,8 @@ export default function Analytics() {
           <select className="select" style={{ width: 150, padding: '8px 12px' }} value={acct} onChange={(e) => setAcct(e.target.value)}><option value="">All accounts</option>{accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
           <Seg options={['30D', '90D', 'YTD', 'All']} value={range} onChange={setRange} />
           <button className="btn sm" onClick={toggleHide}>{hidePnl ? <EyeOff size={14} /> : <Eye size={14} />}</button>
-          <button className="btn sm" onClick={() => openModal('report')} title="Download PDF report"><FileDown size={14} /> PDF</button>
+          <ExportRows name="analytics" hidden={hidePnl} disabled={!s.count} data={() => tradeRecords(trades, 'Analytics / ' + scope + ' / ' + range, s)}/>
+          <button className="btn sm" onClick={() => openModal('report')} title="Weekly and monthly PDF reports"><FileDown size={14} /> Reports</button>
         </div>
       </div>
 

@@ -1,3 +1,4 @@
+import ExportRows from '../components/ExportRows.jsx';
 import { useMemo, useState } from 'react';
 import { IndianRupee, Plus, Pencil, Trash2, TrendingUp, TrendingDown, Receipt, Target, CalendarClock, AlertTriangle } from 'lucide-react';
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, BarChart, Bar, Cell, ReferenceLine } from 'recharts';
@@ -46,6 +47,12 @@ export default function India() {
         </div>
         <div className="row wrap" style={{ gap: 8 }}>
           <Seg options={[{ value: 'all', label: 'All' }, ...SEGMENTS]} value={seg} onChange={setSeg} size="sm" />
+          <ExportRows name="india" disabled={!list.length} data={() => ({
+            title:'Indian markets / ' + range + ' / ' + seg,
+            summary:['Gross INR ' + st.gross, 'Charges INR ' + st.charges, 'Net INR ' + st.net],
+            columns:['Date','Instrument','Segment','Side','Gross INR','Costs INR','Net INR'],
+            rows:list.map(t=>[t.date,instrumentName(t.india,t.symbol),t.india?.segment,t.direction,t.india?.gross,t.india?.charges?.total,t.pnl])
+          })}/>
           <Seg options={RANGES} value={range} onChange={setRange} size="sm" />
           <button className="btn primary" onClick={() => setEdit({})}><Plus size={15} /> Log trade</button>
         </div>

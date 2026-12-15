@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useTodos } from '../store/useTodos.js';
+import { useMemo, useState } from 'react';
 import { ListChecks, Plus, Bell, BellOff, Repeat, Trash2, Pencil, ChevronLeft, ChevronRight, Flag } from 'lucide-react';
 import { useApp } from '../store/AppContext.jsx';
 import { Seg, Field, Dialog, Toggle, Empty } from '../components/ui.jsx';
 import { todoOn, todoDone } from '../lib/discipline.js';
-import { allowReminders, syncReminders, isNative } from '../lib/native.js';
+import { allowReminders, isNative } from '../lib/native.js';
 import { today, addDays, parseYmd } from '../lib/dates.js';
 import { cls } from '../lib/format.js';
 import PushCard from '../components/PushCard.jsx';
@@ -11,38 +12,6 @@ import PushCard from '../components/PushCard.jsx';
 export const LISTS = ['Trading', 'Learning', 'Health', 'Personal', 'Work'];
 const REPEAT = [{ value: 'none', label: 'Once' }, { value: 'daily', label: 'Every day' }, { value: 'weekdays', label: 'Weekdays' }, { value: 'weekly', label: 'Weekly' }];
 const PRIO = ['', 'Important', 'Must do'];
-
-/** Load, change and tick to-dos; keeps phone reminders in step */
-export function useTodos(enabled = true) {
-  const { api, notify, settings } = useApp();
-  const [items, setItems] = useState(null);
-  const [me] = useState(() => Math.random().toString(36).slice(2)); // this copy of the list
-  const load = () => api.personal.list('life/todos').then((r) => setItems(r.items)).catch((e) => { notify(e.message); setItems((x) => x || []); });
-  useEffect(() => {
-    if (!enabled) return undefined;
-    load();
-    // Another screen (the snooze sheet, a notification button) changed a to-do: reload
-    const on = (e) => { if (e.detail?.from !== me) load(); };
-    window.addEventListener('todos:changed', on);
-    return () => window.removeEventListener('todos:changed', on);
-  }, []); // eslint-disable-line
-  useEffect(() => { if (items && enabled) syncReminders(items, settings.notify || {}).catch(() => {}); }, [items, settings.notify]); // eslint-disable-line
-  const save = async (b, id) => {
-    const { item } = id ? await api.personal.update('life/todos', id, b) : await api.personal.create('life/todos', b);
-    setItems((xs) => (id ? xs.map((x) => (x.id === id ? item : x)) : [...xs, item]));
-    window.dispatchEvent(new CustomEvent('todos:changed', { detail: { from: me } }));
-    return item;
-  };
-  const remove = async (id) => { await api.personal.remove('life/todos', id); setItems((xs) => xs.filter((x) => x.id !== id)); window.dispatchEvent(new CustomEvent('todos:changed', { detail: { from: me } })); };
-  const tick = (t, day) => {
-    if (t.repeat && t.repeat !== 'none') {
-      const on = (t.doneOn || []).includes(day);
-      return save({ doneOn: on ? t.doneOn.filter((d) => d !== day) : [...(t.doneOn || []), day].slice(-1000) }, t.id);
-    }
-    return save({ done: !t.done }, t.id);
-  };
-  return { items, save, remove, tick };
-}
 
 /** One line in a list: tick box, title, time, list name */
 export function TodoRow({ t, day, onTick, onEdit }) {

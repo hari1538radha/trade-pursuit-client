@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import PageDownload from './PageDownload.jsx';
+import { Workspace } from './Workspace.jsx';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Menu, Home, PlusCircle, UserRound, X, PanelsTopLeft, LayoutGrid, BookOpen, Target, BarChart3, Building2, NotebookPen, GraduationCap, Leaf, FileDown, Activity, LineChart, Newspaper, Gem, Sigma, Monitor, Users, HandCoins, Wallet, HeartPulse, Sun, Moon, ChevronsLeft, ChevronsRight, Trophy, ChevronDown, Settings, KeyRound, Plus, Pencil, ArrowUpRight, ArrowDownRight, ShieldAlert, LogOut, SlidersHorizontal, LayoutDashboard, Check, RotateCcw } from 'lucide-react';
+import { Menu, Home, PlusCircle, UserRound, X, PanelsTopLeft, BookOpen, Target, FileDown, Monitor, Sun, Moon, ChevronsLeft, ChevronsRight, ChevronDown, Settings, Plus, Pencil, ArrowUpRight, ArrowDownRight, ShieldAlert, SlidersHorizontal, LayoutDashboard, Check, RotateCcw } from 'lucide-react';
 import { useApp } from '../store/AppContext.jsx';
-import { Logo, Seg, Toggle, Money, Dialog, Field, Toast, SymbolIcon, ease, TOUCH } from './ui.jsx';
+import { ThemeToggle, Seg, Toggle, Money, Dialog, Field, Toast, SymbolIcon, ease, TOUCH } from './ui.jsx';
 import SwipeBack from './SwipeBack.jsx';
 import IslandSync from './IslandSync.jsx';
 import { cls, initials, money, usd, kfmt } from '../lib/format.js';
@@ -22,58 +24,40 @@ import { NAV, pageByPath } from '../lib/pages.js';
 
 // Menu entries live in lib/pages.js (shared with My pages)
 
-export function ThemeToggle() {
-  const { theme, toggleTheme } = useApp();
-  const light = theme === 'light';
-  return (
-    <button className="theme-btn" onClick={toggleTheme} title={light ? 'Switch to dark mode' : 'Switch to light mode'} aria-label="Toggle light and dark mode">
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.span key={theme} initial={{ y: -14, opacity: 0, rotate: -60 }} animate={{ y: 0, opacity: 1, rotate: 0 }} exit={{ y: 14, opacity: 0, rotate: 60 }} transition={{ duration: 0.2 }} style={{ display: 'grid' }}>
-          {light ? <Moon size={16} /> : <Sun size={16} />}
-        </motion.span>
-      </AnimatePresence>
-    </button>
-  );
-}
-
 const useMedia = (q) => {
   const [m, setM] = useState(() => window.matchMedia(q).matches);
   useEffect(() => { const mq = window.matchMedia(q); const f = () => setM(mq.matches); mq.addEventListener('change', f); return () => mq.removeEventListener('change', f); }, [q]);
   return m;
 };
-// (Money has its own phone layout, so it isn't listed here)
-const ADMIN_PATHS = /^\/(options|stocks|goldbach|levels|notes|quiz|calm|payouts|lifestyle|traders)(\/|$)/;
 export const boardIdFor = (path) => (path.split('/')[1] || 'dashboard');
 
 export default function Layout() {
-  const { user, mode, setMode, openModal, api, settings, isAdmin, isSuper, can, canTerminal, notify } = useApp();
-  const { track } = useApp();
+  const { user, openModal, notify, track } = useApp();
   const pageKey = useLocation().pathname.split('/')[1] || 'dashboard';
   useEffect(() => { track(pageKey); }, [pageKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const { hiddenPages } = useApp();
-  const showNav = (n) => !n.menuOnly && !hiddenPages.has(n.key) && (!n.perm || (n.perm === 'super' ? isSuper : can(n.perm)));
   const loc = useLocation();
-  const navigate = useNavigate();
   const big = useMedia('(min-width:1025px)');
-  // Admin-only pages keep the desktop layout on phones and tablets (scroll sideways)
-  const forceDesktop = !big && ADMIN_PATHS.test(loc.pathname);
   const [editing, setEditing] = useState(false);
   useEffect(() => { if (!big) setEditing(false); }, [big]);
   const resetLayout = useResetLayout();
-  const edit = useMemo(() => ({ editing: editing && big, setEditing, desktop: big || forceDesktop }), [editing, big, forceDesktop]);
-  const [deskOpen, setDesk] = useState(true);
+  const edit = useMemo(() => ({ editing: editing && big, setEditing, desktop: big }), [editing, big]);
+  const [panel, setPanel] = useState(null);
   const [drawer, setDrawer] = useState(false);
-  const [railOpen, setRail] = useState(true);
   const mainRef = useRef(null);
-  // Data-heavy pages use the whole screen: no desk on the left, no rail on the right
-  const wide = /^\/(options|stocks|goldbach|levels|traders|payouts|money|lifestyle|india|discipline|body)(\/|$)/.test(loc.pathname);
+  useEffect(() => { setPanel(null); }, [loc.pathname, big]);
+  useEffect(() => {
+    if (!panel) return;
+    const escape = e => { if (e.key === 'Escape' && !document.querySelector('.overlay, dialog[open]')) setPanel(null); };
+    window.addEventListener('keydown', escape);
+    return () => window.removeEventListener('keydown', escape);
+  }, [panel]);
   useEffect(() => { mainRef.current?.scrollTo(0, 0); window.scrollTo(0, 0); }, [loc.pathname]);
 
   // Global shortcuts: Q = quick log, N = log trade
   useEffect(() => {
     const k = (e) => {
       if (e.target.closest('input,textarea,select,[contenteditable]') || e.metaKey || e.ctrlKey) return;
-      if (document.querySelector('.overlay')) return;
+      if (document.querySelector('.overlay, dialog[open]')) return;
       if (e.key === 'q') { e.preventDefault(); openModal('quick'); }
       if (e.key === 'n') { e.preventDefault(); openModal('log'); }
     };
@@ -83,65 +67,32 @@ export default function Layout() {
 
   return (
     <LayoutEdit.Provider value={edit}>
-    <div className={cls('shell', forceDesktop && 'force-desktop', edit.editing && 'layout-editing')}>
+    <div className={cls('shell', edit.editing && 'layout-editing')}>
       <AppHeader onMenu={() => setDrawer(true)} />
-      <header className="topnav">
-        <Logo />
-        <span className="brand">Trade Pursuit</span>
-        {api.demo && <span className="chip-top preview">Preview</span>}
-        <nav className={cls('navlinks', isAdmin && 'many')}>
-          {NAV.filter(showNav).map(({ to, label, icon: I, end }) => (
-            <NavLink key={to} to={to} end={end} title={label} className={({ isActive }) => cls('navlink', isActive && 'active')}>
-              {({ isActive }) => (
-                <>
-                  {isActive && <motion.span layoutId="navpill" className="pill" transition={{ type: 'spring', stiffness: 420, damping: 34 }} />}
-                  <I size={16} /> <span className="lbl">{label}</span>
-                </>
-              )}
-            </NavLink>
-          ))}
-        </nav>
-        <ScopeSwitch />
-        {canTerminal && <button className="btn sm top-term" onClick={() => navigate('/terminal')} title="Switch to the Terminal: live markets, macro, research"><Monitor size={15} /> <span className="lbl-t">Terminal</span></button>}
-        {can('calm') && <NavLink to="/calm" className={({ isActive }) => cls('btn sm top-calm', isActive && 'primary')} title="Mind Calm"><Leaf size={15} /> <span className="lbl-c">Calm</span></NavLink>}
-        <button className="btn sm top-quick" onClick={() => openModal('quick')} title="Quick log (Q)"><Plus size={15} /> Quick log</button>
-        <button className={cls('icon-btn top-layout', editing && 'on')} onClick={() => setEditing((v) => !v)} title="Customize layout: drag and resize the blocks on this page" aria-pressed={editing}><LayoutDashboard size={17} /></button>
-        <NavLink to="/pages" className={({ isActive }) => cls('icon-btn top-pages', isActive && 'on')} title="My pages: choose which pages show" aria-label="My pages"><PanelsTopLeft size={17} /></NavLink>
-        <ThemeToggle />
-        <button className="icon-btn top-settings" onClick={() => openModal('settings')} title="Settings"><Settings size={18} /></button>
-        <button className="row" onClick={() => openModal('settings')} style={{ gap: 10 }} aria-label="Settings and profile">
-          <span className="uname" style={{ fontWeight: 600 }}>{user.displayName}</span>
-          <span className="avatar">{initials(user.displayName)}</span>
-        </button>
-      </header>
-
-      <div className={cls('body', wide && 'wide')}>
-        {!wide && <Desk open={deskOpen} toggle={() => setDesk((o) => !o)} />}
+      {big && <Workspace key={user.id} panel={panel} setPanel={setPanel} editing={editing} setEditing={setEditing}><ThemeToggle /></Workspace>}
+      <div className="body wide">
+        {big && panel && <>
+          <button className="tp-scrim" aria-label="Close side panel" onClick={() => setPanel(null)} />
+          {panel === 'accounts' ? <Desk open toggle={() => setPanel(null)} /> : <Rail open toggle={() => setPanel(null)} />}
+        </>}
         <main className="main">
           <div className="main-card" ref={mainRef}>
             {/* Plain keyed fade-in (no exit animation): AnimatePresence "wait" could leave a page blank */}
             {TOUCH ? (
               // Phones: a quick GPU fade, nothing that fights the swipe-back
-              <div key={loc.pathname} className="page-in" style={{ position: 'relative', zIndex: 1 }}><Outlet /></div>
+              <div key={loc.pathname} className="page-in" style={{ position: 'relative', zIndex: 1 }}><Suspense fallback={<div className="tp-loading" role="status">Loading page…</div>}><Outlet /></Suspense></div>
             ) : (
-              <motion.div key={loc.pathname} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, ease }} style={{ position: 'relative', zIndex: 1 }}>
-                <Outlet />
+              <motion.div key={loc.pathname} initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.15, ease }} style={{ position: 'relative', zIndex: 1 }}>
+                <Suspense fallback={<div className="tp-loading" role="status">Loading page…</div>}><Outlet /></Suspense>
               </motion.div>
             )}
           </div>
         </main>
-        {!wide && <Rail open={railOpen} toggle={() => setRail((o) => !o)} />}
+
       </div>
 
       <WeekTicker />
 
-      <footer className="footer">
-        <Seg options={[{ value: 'live', label: 'Live money' }, { value: 'paper', label: 'Paper money' }]} value={mode} onChange={setMode} />
-        <span className="dim">Press <b className="muted">Q</b> quick log · <b className="muted">N</b> full log</span>
-        <span className="row" style={{ gap: 16 }}>
-          {api.demo ? <span>Preview mode · data stays in this browser</span> : <span>{user.username}</span>}
-        </span>
-      </footer>
       <TabBar drawer={drawer} setDrawer={setDrawer} />
       <AutoPass />
       <Modals />
@@ -180,6 +131,7 @@ function AppHeader({ onMenu }) {
     <header className="apphead">
       <button className="icon-btn ghost-ico" onClick={onMenu} aria-label="Open menu"><Menu size={22} /></button>
       <h2 className="apphead-title">{title}</h2>
+      <PageDownload name={title} className="icon-btn ghost-ico"/>
       <button className="icon-btn ghost-ico" onClick={() => openModal('settings')} aria-label="Settings"><Settings size={22} /></button>
     </header>
   );
@@ -193,15 +145,17 @@ function TabBar({ drawer, setDrawer }) {
   const pick = (key) => NAV.find((n) => n.key === key);
   const disc = showNav(pick('discipline')) ? pick('discipline') : pick('analytics');
   const Tab = ({ to, label, icon: I, end }) => (
-    <NavLink to={to} end={end} aria-label={label} title={label} className={({ isActive }) => cls('tab', isActive && 'active')}><I size={25} strokeWidth={1.6} /><span className="sr-only">{label}</span></NavLink>
+    <NavLink to={to} end={end} aria-label={label} title={label} className={({ isActive }) => cls('tab', isActive && 'active')}><I size={25} strokeWidth={1.6} /><span className="tp-tab-text">{label}</span></NavLink>
   );
-  const rest = NAV.filter(showNav);
+  const [filter,setFilter] = useState('');
+  useEffect(() => { if (!drawer) setFilter(''); }, [drawer]);
+  const rest = NAV.filter(showNav).filter(n=>n.label.toLowerCase().includes(filter.trim().toLowerCase()));
   return (
     <>
       <nav className="tabbar" aria-label="Main">
         <Tab to="/today" label="Home" icon={Home} />
         <Tab to="/journal" label="Journal" icon={BookOpen} />
-        <button className="tab" onClick={() => openModal('quick')} aria-label="Quick log a trade" title="Quick log"><PlusCircle size={27} strokeWidth={1.6} /></button>
+        <button className="tab" onClick={() => openModal('quick')} aria-label="Quick log a trade" title="Quick log"><PlusCircle size={25} strokeWidth={1.8} /><span className="tp-tab-text">Log</span></button>
         <Tab to={disc.to} label={disc.label} icon={disc.key === 'discipline' ? Moon : disc.icon} />
         <Tab to="/profile" label="Profile" icon={UserRound} />
       </nav>
@@ -215,6 +169,7 @@ function TabBar({ drawer, setDrawer }) {
                 <button className="icon-btn ghost-ico" onClick={() => setDrawer(false)} aria-label="Close menu" style={{ marginLeft: 'auto' }}><X size={20} /></button>
               </div>
               <div className="drawer-scope"><ScopeSwitch /></div>
+              <input className="input" type="search" placeholder="Find a page" aria-label="Find a page" value={filter} onChange={e=>setFilter(e.target.value)}/>
               <nav className="drawer-list">
                 {rest.map(({ to, label, icon: I, end }) => (
                   <NavLink key={to} to={to} end={end} className={({ isActive }) => cls('drawer-item', isActive && 'active')}><I size={19} strokeWidth={1.7} /><span>{label}</span></NavLink>
@@ -250,7 +205,7 @@ function Desk({ open, toggle }) {
   return (
     <aside className="desk">
       <div className="desk-inner">
-        <div className="row between"><span className="eyebrow">Desk</span><button className="icon-btn" onClick={toggle}><ChevronsLeft size={16} /></button></div>
+        <div className="row between"><span className="eyebrow">Desk</span><button className="icon-btn" aria-label="Close accounts" onClick={toggle}><ChevronsLeft size={16} /></button></div>
         <div className="row between" style={{ margin: '18px 0 12px' }}>
           <span className="eyebrow">{scope === 'funded' ? 'Funded accounts' : 'Accounts'}</span>
           <button className="row muted" style={{ fontSize: 12, gap: 4 }} onClick={() => openModal('addAccount')}>{active.length} · Open <Plus size={13} /></button>
@@ -345,7 +300,7 @@ function Rail({ open, toggle }) {
   return (
     <aside className="rail">
       <div className="rail-inner">
-        <div className="row between"><button className="icon-btn" onClick={toggle}><ChevronsRight size={16} /></button><span className="mono muted">{dayMonth(date)}</span></div>
+        <div className="row between"><button className="icon-btn" aria-label="Close plan" onClick={toggle}><ChevronsRight size={16} /></button><span className="mono muted">{dayMonth(date)}</span></div>
         <Sec k="plan" title="The plan" right={<button style={{ fontSize: 13 }} onClick={() => setEditing(true)}>Write</button>}>
           {hasPlan ? (
             <div className="col" style={{ gap: 10, fontSize: 13 }}>

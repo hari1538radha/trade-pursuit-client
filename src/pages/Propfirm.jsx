@@ -1,3 +1,4 @@
+import ExportRows from '../components/ExportRows.jsx';
 import { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Building2, Pencil, Plus, Search, Trophy } from 'lucide-react';
@@ -12,7 +13,7 @@ const pct = (v) => (v == null ? '—' : `${Math.round(v)}%`);
 const days = (v) => (v == null ? '—' : `${Math.round(v * 10) / 10}`);
 
 export default function Propfirm() {
-  const { accounts, allTrades, openModal, settings } = useApp();
+  const { accounts, allTrades, openModal, settings, hidePnl } = useApp();
   const [tab, setTab] = useState('Accounts');
   const [type, setType] = useState('All');
   const [q, setQ] = useState('');
@@ -25,8 +26,14 @@ export default function Propfirm() {
   return (
     <Board id="propfirm" className="page">
       <div data-fixed className="page-head row between wrap" style={{ gap: 10 }}>
-        <Seg size="lg" options={['Accounts', 'Analysis', 'History']} value={tab} onChange={setTab} />
-        <div className="row" style={{ gap: 8 }}>
+        <h1>Prop accounts</h1>
+        <Seg size="lg"  options={['Accounts', 'Analysis', 'History']} value={tab} onChange={setTab} />
+        <div className="row wrap" style={{ gap: 8 }}>
+          <ExportRows name="accounts" hidden={hidePnl} disabled={!accounts.length} data={() => ({
+            title:'All prop accounts / USD', summary:[st.active+' active',st.funded+' funded','Balances from journal entries only'],
+            columns:['Account','Firm','Phase','Status','Fee','Balance','Peak','Buffer'],
+            rows:accounts.map(a => { const m=accountMetrics(a,allTrades); return [a.name,a.firmName,a.phase,a.status,a.paid,m.balance,m.peak,m.buffer]; })
+          })}/>
           <button className="btn" onClick={() => openModal('firm')}><Building2 size={16} /> Add firm</button>
           <button className="btn primary" onClick={() => openModal('addAccount')}><Plus size={16} /> Add account</button>
         </div>

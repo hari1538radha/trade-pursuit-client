@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AlarmClock, Check, X } from 'lucide-react';
 import { useApp } from '../store/AppContext.jsx';
-import { useTodos } from '../pages/Todos.jsx';
+import { useTodos } from '../store/useTodos.js';
 import { webReminderTimer, onNotificationAction, snoozeLocal, isNative, reminderText, SNOOZE_MINUTES } from '../lib/native.js';
 import { todoOn, todoDone } from '../lib/discipline.js';
 import { today } from '../lib/dates.js';

@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, isValidElement, cloneElement } from 'react';
 import { AnimatePresence, motion, animate, useInView } from 'framer-motion';
-import { X } from 'lucide-react';
+import { Moon, Sun, X } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { cls, money } from '../lib/format.js';
 import { useApp } from '../store/AppContext.jsx';
@@ -10,9 +10,9 @@ export const ease = [0.22, 1, 0.36, 1];
 export function Logo({ size = 30 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-label="Trade Pursuit">
-      <defs><linearGradient id="tp-logo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#3d2c8d" /><stop offset="1" stopColor="#7c5cc4" /></linearGradient></defs><rect width="32" height="32" rx="10" fill="url(#tp-logo)" />
-      <path d="M8 21.5l5.2-6.2 4.2 3.2L24 10" stroke="#fff" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="24" cy="10" r="2.2" fill="#fff" />
+      <rect width="32" height="32" rx="9" fill="#315efb" />
+      <path d="M6 22L13 13L18 17L26 7H20L17 11L12 7L6 15Z" fill="white" />
+      <path d="M11 25H17L26 14V21L23 25H19L21 22L18.5 25Z" fill="#79f1cd" />
     </svg>
   );
 }
@@ -169,7 +169,7 @@ export const TOUCH = typeof window !== 'undefined' && window.matchMedia?.('(hove
 export function Reveal({ children, delay = 0, className, style }) {
   if (TOUCH) return <div className={className} style={style}>{children}</div>;
   return (
-    <motion.div className={className} style={style} initial={{ opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-40px' }} transition={{ duration: 0.55, delay, ease }}>
+    <motion.div className={className} style={style} initial={{ opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-40px' }} transition={{ duration: 0.2, delay: Math.min(delay, 0.08), ease }}>
       {children}
     </motion.div>
   );
@@ -208,5 +208,19 @@ export function ChartTip({ active, payload, label, fmt = (v) => money(v) }) {
       <div className="muted" style={{ marginBottom: 4 }}>{label}</div>
       {payload.map((p) => <div key={p.dataKey} style={{ fontWeight: 600 }}>{p.name}: {fmt(p.value)}</div>)}
     </div>
+  );
+}
+
+export function ThemeToggle() {
+  const { theme, toggleTheme } = useApp();
+  const light = theme === 'light';
+  return (
+    <button className="theme-btn" onClick={toggleTheme} title={light ? 'Switch to dark mode' : 'Switch to light mode'} aria-label="Toggle light and dark mode">
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.span key={theme} initial={{ y: -14, opacity: 0, rotate: -60 }} animate={{ y: 0, opacity: 1, rotate: 0 }} exit={{ y: 14, opacity: 0, rotate: 60 }} transition={{ duration: 0.2 }} style={{ display: 'grid' }}>
+          {light ? <Moon size={16} /> : <Sun size={16} />}
+        </motion.span>
+      </AnimatePresence>
+    </button>
   );
 }

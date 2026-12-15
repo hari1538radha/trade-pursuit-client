@@ -31,17 +31,32 @@ export function propAnalysis(purchases, payouts) {
   const byFirm = [...firms.values()].map((f) => ({ ...f, spent: r2(f.spent), received: r2(f.received), pnl: r2(f.received - f.spent), share: spent ? (f.spent / spent) * 100 : 0, recovered: f.spent ? (f.received / f.spent) * 100 : 0 }))
     .sort((a, b) => b.spent - a.spent);
 
-  // Monthly cash
-  const all = [...purchases.map((p) => p.date), ...payouts.map((p) => p.date)].sort();
+  // Bucket once, then fill any gap months so the cumulative series stays continuous.
+  const buckets = new Map();
+  const bucket = (date) => {
+    const m = monthKey(date);
+    if (!buckets.has(m)) buckets.set(m, { spend: 0, payouts: 0, count: 0, payoutCount: 0 });
+    return buckets.get(m);
+  };
+  for (const p of purchases) {
+    const b = bucket(p.date);
+    b.spend += Number(p.fee) || 0;
+    b.count++;
+  }
+  for (const p of payouts) {
+    const b = bucket(p.date);
+    b.payouts += Number(p.net) || 0;
+    b.payoutCount++;
+  }
+  const keys = [...buckets.keys()].sort();
   const monthly = [];
-  if (all.length) {
-    let cum = 0;
-    for (const m of monthsBetween(monthKey(all[0]), monthKey(all.at(-1)))) {
-      const buys = purchases.filter((p) => monthKey(p.date) === m);
-      const pays = payouts.filter((p) => monthKey(p.date) === m);
-      const s = r2(sum(buys, (p) => p.fee)), pin = r2(sum(pays, (p) => p.net));
-      cum = r2(cum + pin - s);
-      monthly.push({ m, label: monthLabel(m), spend: s, count: buys.length, payouts: pin, payoutCount: pays.length, net: r2(pin - s), cum });
+  let cum = 0;
+  if (keys.length) {
+    for (const m of monthsBetween(keys[0], keys.at(-1))) {
+      const b = bucket(m);
+      const spend = r2(b.spend), payouts = r2(b.payouts);
+      cum = r2(cum + payouts - spend);
+      monthly.push({ m, label: monthLabel(m), spend, count: b.count, payouts, payoutCount: b.payoutCount, net: r2(payouts - spend), cum });
     }
   }
   const low = monthly.reduce((a, x) => (x.cum < (a?.cum ?? Infinity) ? x : a), null);
