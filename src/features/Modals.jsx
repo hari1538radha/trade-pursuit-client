@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Dialog } from '../components/ui.jsx';
 import { useApp } from '../store/AppContext.jsx';
 import QuickLog from './QuickLog.jsx';
@@ -6,8 +6,9 @@ import LogTrade from './LogTrade.jsx';
 import Settings from './Settings.jsx';
 import AddAccount from './AddAccount.jsx';
 import AccountDialog from './AccountDialog.jsx';
-import ReportDialog from './ReportDialog.jsx';
 import FirmEditor from './FirmEditor.jsx';
+
+const ReportDialog = lazy(() => import('./ReportDialog.jsx'));
 
 export default function Modals() {
   const { modal, closeModal } = useApp();
@@ -19,7 +20,7 @@ export default function Modals() {
       <Settings open={t === 'settings'} onClose={closeModal} tab={p.tab} />
       <AddAccount open={t === 'addAccount'} onClose={closeModal} firmId={p.firmId} />
       <AccountDialog open={t === 'account'} onClose={closeModal} id={p.id} />
-      <ReportDialog open={t === 'report'} onClose={closeModal} kind={p.kind} />
+      {t === 'report' && <Suspense fallback={<div role="status" className="toast">Loading report…</div>}><ReportDialog open onClose={closeModal} kind={p.kind} /></Suspense>}
       <FirmEditor open={t === 'firm'} onClose={closeModal} firmId={p.firmId} />
       <AskDialog />
     </>

@@ -5,7 +5,7 @@ import { CalendarDays, Clock3, HeartPulse, ListChecks, ChevronRight, Flame, Chec
 import { useApp } from '../store/AppContext.jsx';
 import { useGuard } from '../components/Guard.jsx';
 import { useMonk, useLearn } from './Discipline.jsx';
-import { useTodos } from './Todos.jsx';
+import { useTodos } from '../store/useTodos.js';
 import { useDays } from './Body.jsx';
 import { monkProgress, todoOn, todoDone, learnStats, intakeOf, bodyJourney, calorieTarget, GUARD_LABEL } from '../lib/discipline.js';
 import { inr } from '../lib/india.js';

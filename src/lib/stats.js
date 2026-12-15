@@ -1,4 +1,4 @@
-import { WEEKDAYS, parseYmd } from './dates.js';
+import { WEEKDAYS, parseYmd, weekStart } from './dates.js';
 
 export const real = (trades) => trades.filter((t) => !t.noTrade);
 
@@ -139,3 +139,18 @@ export function insights(trades, be = 0) {
   return out;
 }
 const fmt = (n) => `${n < 0 ? '-' : '+'}$${Math.abs(n).toFixed(0)}`;
+
+// Use the same break-even threshold and win-rate denominator as the journal header.
+export function periodStats(trades, weekly, breakEven = 0) {
+  const groups = new Map();
+  for (const t of real(trades)) {
+    const key = weekly ? weekStart(t.date) : t.date;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(t);
+  }
+  return Array.from(groups, ([key, entries]) => {
+    const { count, wins, losses, be, total, winRate } = summary(entries, breakEven);
+    const days = new Set(entries.map(t => t.date)).size;
+    return { key, days, count, wins, losses, be, pnl: total, wr: winRate };
+  }).sort((a,b) => b.key.localeCompare(a.key));
+}

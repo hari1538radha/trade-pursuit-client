@@ -1,3 +1,4 @@
+import PageDownload from '../components/PageDownload.jsx';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { BookOpen, Sun, Moon, Settings2, ChevronsLeft, ChevronsRight, Globe2, Monitor, LayoutGrid, Flame, Star, LineChart as LineIcon, BarChart3, Coins, Newspaper, Landmark, Compass, CalendarDays, Gem, PieChart, Activity, Gauge, Users, Search as SearchIcon, ClipboardCheck, FlaskConical, Scale, GraduationCap } from 'lucide-react';
@@ -7,28 +8,28 @@ import { useApp } from '../store/AppContext.jsx';
 import { Info, cx, fmt, Chg, EXCHANGES, exchangeState, globexOpen, useTermTheme, Loading } from './ui.jsx';
 import { Drawer } from './charts.jsx';
 const GlobeMod = lazy(() => import('./modules/Globe.jsx')); // three.js is large: load it only for the globe
-import Heat from './modules/Heat.jsx';
-import Movers from './modules/Movers.jsx';
-import ChartWall from './modules/ChartWall.jsx';
-import Watch from './modules/Watch.jsx';
+const Heat = lazy(() => import('./modules/Heat.jsx'));
+const Movers = lazy(() => import('./modules/Movers.jsx'));
+const ChartWall = lazy(() => import('./modules/ChartWall.jsx'));
+const Watch = lazy(() => import('./modules/Watch.jsx'));
 import { useSymbolSearch } from './search.jsx';
-import Perf from './modules/Perf.jsx';
-import FXC from './modules/FXC.jsx';
-import World from './modules/World.jsx';
-import Economy from './modules/Economy.jsx';
-import Regime from './modules/Regime.jsx';
-import Sectors from './modules/Sectors.jsx';
-import Equity from './modules/Equity.jsx';
-import Flows from './modules/Flows.jsx';
-import Sentiment from './modules/Sentiment.jsx';
-import Breadth from './modules/Breadth.jsx';
-import Quant from './modules/Quant.jsx';
-import Risk from './modules/Risk.jsx';
-import Score from './modules/Score.jsx';
-import Calendar from './modules/Calendar.jsx';
-import NewsMod from './modules/News.jsx';
-import Desk from './modules/Desk.jsx';
-import Learn from './modules/Learn.jsx';
+const Perf = lazy(() => import('./modules/Perf.jsx'));
+const FXC = lazy(() => import('./modules/FXC.jsx'));
+const World = lazy(() => import('./modules/World.jsx'));
+const Economy = lazy(() => import('./modules/Economy.jsx'));
+const Regime = lazy(() => import('./modules/Regime.jsx'));
+const Sectors = lazy(() => import('./modules/Sectors.jsx'));
+const Equity = lazy(() => import('./modules/Equity.jsx'));
+const Flows = lazy(() => import('./modules/Flows.jsx'));
+const Sentiment = lazy(() => import('./modules/Sentiment.jsx'));
+const Breadth = lazy(() => import('./modules/Breadth.jsx'));
+const Quant = lazy(() => import('./modules/Quant.jsx'));
+const Risk = lazy(() => import('./modules/Risk.jsx'));
+const Score = lazy(() => import('./modules/Score.jsx'));
+const Calendar = lazy(() => import('./modules/Calendar.jsx'));
+const NewsMod = lazy(() => import('./modules/News.jsx'));
+const Desk = lazy(() => import('./modules/Desk.jsx'));
+const Learn = lazy(() => import('./modules/Learn.jsx'));
 
 export const MODULES = [
   { code: 'GLOBE', label: '3D world', group: 'Live', C: GlobeMod, I: Globe2, desc: 'Rotating globe: every market, currency and commodity on the map, pulsing as prices tick' },
@@ -115,7 +116,10 @@ function Shell() {
           <button className="t-navtoggle" onClick={() => setPrefs({ nav: slim ? 'full' : 'slim' })} title={slim ? 'Expand the menu' : 'Collapse the menu'}>{slim ? <ChevronsRight size={15} /> : <><ChevronsLeft size={15} /> <span className="lbl">Collapse</span></>}</button>
         </nav>
         <main className="t-main" ref={main}>
-          <div className="t-screen" key={mod.code + (arg || '')}><Suspense fallback={<Loading what="3D globe" />}><mod.C arg={arg} go={go} /></Suspense></div>
+          <select className="t-sel tp-mobile-module" aria-label="Market module" value={mod.code} onChange={e=>go(e.target.value)}>
+            {allowed.map(m=><option key={m.code} value={m.code}>{m.label}</option>)}
+          </select>
+          <div className="t-screen" key={mod.code + (arg || '')}><Suspense fallback={<Loading what={mod.label} />}><mod.C arg={arg} go={go} /></Suspense></div>
         </main>
       </div>
       <Footer />
@@ -193,6 +197,7 @@ function TopBar({ go, current, theme, setTheme, allowed, prefs, setPrefs }) {
         <Info k="live" />
       </div>
       <div style={{ position: 'relative' }}><button className="t-theme" onClick={() => setMenu((v) => !v)} title="Terminal settings" aria-label="Terminal settings"><Settings2 size={15} /></button>{menu && <SettingsMenu prefs={prefs} setPrefs={setPrefs} allowed={allowed} onClose={() => setMenu(false)} />}</div>
+      <PageDownload name={current.label} className="t-theme" selector=".t-main"/>
       <button className="t-theme" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} title={theme === 'dark' ? 'Light theme' : 'Dark theme'} aria-label="Switch theme">{theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}</button>
       <button className="t-switch" onClick={() => nav('/')} title="Back to the journal"><BookOpen size={14} /> Journal</button>
     </header>

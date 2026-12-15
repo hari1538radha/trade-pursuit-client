@@ -3,39 +3,40 @@ import { useEffect, useState, lazy, Suspense } from 'react';
 import { motion } from 'framer-motion';
 import { useApp } from './store/AppContext.jsx';
 import { Logo } from './components/ui.jsx';
-import Layout from './components/Layout.jsx';
 import Auth from './pages/Auth.jsx';
-import Dashboard from './pages/Dashboard.jsx';
-import Journal from './pages/Journal.jsx';
-import Analytics from './pages/Analytics.jsx';
-import Propfirm from './pages/Propfirm.jsx';
-import Strategy from './pages/Strategy.jsx';
-import Leaderboard from './pages/Leaderboard.jsx';
-import Options from './pages/Options.jsx';
-import Stocks from './pages/Stocks.jsx';
-import Goldbach from './pages/Goldbach.jsx';
-import Levels from './pages/Levels.jsx';
-// The Terminal (with the Macro desk inside it) loads only when an admin opens it
-const Terminal = lazy(() => import('./terminal/Terminal.jsx'));
-import Notes from './pages/Notes.jsx';
-import Quiz from './pages/Quiz.jsx';
-import Calm from './pages/Calm.jsx';
-import News from './pages/News.jsx';
-import Traders from './pages/Traders.jsx';
-import Money from './pages/Money.jsx';
-import Payouts from './pages/Payouts.jsx';
-import Life from './pages/Life.jsx';
-import Access from './pages/Access.jsx';
-import Today from './pages/Today.jsx';
-import India from './pages/India.jsx';
-import Todos from './pages/Todos.jsx';
-import Discipline from './pages/Discipline.jsx';
-import Body from './pages/Body.jsx';
-import MyPages from './pages/MyPages.jsx';
-import Profile from './pages/Profile.jsx';
 import Reminders from './components/Reminders.jsx';
 import { isNative } from './lib/native.js';
 import UpdateNotice from './components/UpdateNotice.jsx';
+
+const Layout = lazy(() => import('./components/Layout.jsx'));
+const Dashboard = lazy(() => import('./pages/Dashboard.jsx'));
+const Journal = lazy(() => import('./pages/Journal.jsx'));
+const Analytics = lazy(() => import('./pages/Analytics.jsx'));
+const Propfirm = lazy(() => import('./pages/Propfirm.jsx'));
+const Strategy = lazy(() => import('./pages/Strategy.jsx'));
+const Leaderboard = lazy(() => import('./pages/Leaderboard.jsx'));
+const Options = lazy(() => import('./pages/Options.jsx'));
+const Stocks = lazy(() => import('./pages/Stocks.jsx'));
+const Goldbach = lazy(() => import('./pages/Goldbach.jsx'));
+const Levels = lazy(() => import('./pages/Levels.jsx'));
+// The Terminal (with the Macro desk inside it) loads only when an admin opens it
+const Terminal = lazy(() => import('./terminal/Terminal.jsx'));
+const Notes = lazy(() => import('./pages/Notes.jsx'));
+const Quiz = lazy(() => import('./pages/Quiz.jsx'));
+const Calm = lazy(() => import('./pages/Calm.jsx'));
+const News = lazy(() => import('./pages/News.jsx'));
+const Traders = lazy(() => import('./pages/Traders.jsx'));
+const Money = lazy(() => import('./pages/Money.jsx'));
+const Payouts = lazy(() => import('./pages/Payouts.jsx'));
+const Life = lazy(() => import('./pages/Life.jsx'));
+const Access = lazy(() => import('./pages/Access.jsx'));
+const Today = lazy(() => import('./pages/Today.jsx'));
+const India = lazy(() => import('./pages/India.jsx'));
+const Todos = lazy(() => import('./pages/Todos.jsx'));
+const Discipline = lazy(() => import('./pages/Discipline.jsx'));
+const Body = lazy(() => import('./pages/Body.jsx'));
+const MyPages = lazy(() => import('./pages/MyPages.jsx'));
+const Profile = lazy(() => import('./pages/Profile.jsx'));
 
 // In-memory routing in the static preview, clean URLs when served by the API server.
 const Router = import.meta.env.VITE_DEMO === 'true' ? MemoryRouter : BrowserRouter;
@@ -57,6 +58,7 @@ export default function App() {
   );
   if (!user) return <Auth />;
   return (
+    <Suspense fallback={<div className="tp-loading" role="status">Opening workspace…</div>}>
     <Router>
       <UpdateNotice />
       {can('lifestyle') && <Reminders />}
@@ -95,6 +97,7 @@ export default function App() {
         </Route>
       </Routes>
     </Router>
+    </Suspense>
   );
 }
 
