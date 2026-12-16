@@ -1,3 +1,4 @@
+import { Breakdown } from '../components/ProgressCharts.jsx';
 import { useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { Target, Plus } from 'lucide-react';
@@ -9,7 +10,7 @@ import { ScopeTag } from '../components/Scope.jsx';
 import { StrategyInsights } from '../components/Insights.jsx';
 
 export default function Strategy() {
-  const { scoped: trades, settings, breakEven, openModal } = useApp();
+  const { scoped: trades, settings, breakEven, openModal, hidePnl } = useApp();
   const books = settings.tags?.playbooks || [];
   const stats = useMemo(() => groupBy(trades, (t) => t.playbook, breakEven), [trades, breakEven]);
   const untagged = trades.filter((t) => !t.noTrade && !t.playbook).length;
@@ -19,6 +20,7 @@ export default function Strategy() {
         <div><h1 style={{ margin: 0, fontSize: 26, fontWeight: 600, gap: 10 }} className="row">Strategy <ScopeTag /></h1><div className="muted">Your playbooks and how each one performs</div></div>
         <button className="btn" onClick={() => openModal('settings', { tab: 'Tags' })}><Plus size={15} /> Edit playbooks</button>
       </div>
+      {!!trades.length&&!hidePnl&&<Breakdown data-blk="results" rows={trades.filter(t=>!t.noTrade)} currency="USD" initial="Setup"/>}
       {books.length === 0 ? <Empty icon={<Target />} title="No playbooks yet">Add the setups you trade, then tag each trade with one.</Empty> : (
         <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(min(100%,320px),1fr))', marginTop: 24 }}>
           {books.map((b, i) => {

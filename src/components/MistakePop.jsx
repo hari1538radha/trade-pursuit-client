@@ -8,7 +8,7 @@ import { cls } from '../lib/format.js';
 
 /** Pops up right after you log a trade: the mistakes in it, or a "clean trade" well done */
 export default function MistakePop() {
-  const { mistakeAlert: a, closeMistake } = useApp();
+  const { mistakeAlert: a, closeMistake, hidePnl } = useApp();
   const nav = useNavigate();
   const clean = a && !a.mistakes.length;
   useEffect(() => {
@@ -30,7 +30,7 @@ export default function MistakePop() {
             <span className="mp-ico">{clean ? <CheckCircle2 size={20} /> : <AlertTriangle size={20} />}</span>
             <div className="grow" style={{ minWidth: 0 }}>
               <b>{clean ? 'Clean trade. Rules kept.' : `${a.mistakes.length} mistake${a.mistakes.length > 1 ? 's' : ''} on ${name}`}</b>
-              <span className="muted small" style={{ display: 'block' }}>{name} · {pnl}</span>
+              <span className="muted small" style={{ display: 'block' }}>{name} · {hidePnl?'•••':pnl}</span>
               {!clean && <ul className="mp-list">{a.mistakes.slice(0, 4).map((m) => <li key={m.code} className={m.level}>{m.text}</li>)}</ul>}
             </div>
             <button className="icon-btn ghost-ico" onClick={closeMistake} aria-label="Dismiss"><X size={16} /></button>

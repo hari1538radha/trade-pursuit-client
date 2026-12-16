@@ -20,7 +20,7 @@ import QuotePop from './QuotePop.jsx';
 import { LayoutEdit, useResetLayout } from './Board.jsx';
 import { ScopeSwitch } from './Scope.jsx';
 import { DuePayouts } from '../features/PayoutsPlus.jsx';
-import { NAV, pageByPath } from '../lib/pages.js';
+import { NAV, MARKET_TOOLS, pageByPath } from '../lib/pages.js';
 
 // Menu entries live in lib/pages.js (shared with My pages)
 
@@ -58,12 +58,17 @@ export default function Layout() {
     const k = (e) => {
       if (e.target.closest('input,textarea,select,[contenteditable]') || e.metaKey || e.ctrlKey) return;
       if (document.querySelector('.overlay, dialog[open]')) return;
+      if (loc.pathname === '/derivatives' && (e.key === 'q' || e.key === 'n')) {
+        e.preventDefault();
+        document.querySelector('[data-log-contract]')?.click();
+        return;
+      }
       if (e.key === 'q') { e.preventDefault(); openModal('quick'); }
       if (e.key === 'n') { e.preventDefault(); openModal('log'); }
     };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
-  }, [openModal]);
+  }, [openModal, loc.pathname]);
 
   return (
     <LayoutEdit.Provider value={edit}>
@@ -143,20 +148,20 @@ function TabBar({ drawer, setDrawer }) {
   const loc = useLocation();
   useEffect(() => { setDrawer(false); }, [loc.pathname]); // eslint-disable-line react-hooks/exhaustive-deps
   const pick = (key) => NAV.find((n) => n.key === key);
-  const disc = showNav(pick('discipline')) ? pick('discipline') : pick('analytics');
+  const disc = showNav(pick('progress')) ? pick('progress') : pick('analytics');
   const Tab = ({ to, label, icon: I, end }) => (
     <NavLink to={to} end={end} aria-label={label} title={label} className={({ isActive }) => cls('tab', isActive && 'active')}><I size={25} strokeWidth={1.6} /><span className="tp-tab-text">{label}</span></NavLink>
   );
   const [filter,setFilter] = useState('');
   useEffect(() => { if (!drawer) setFilter(''); }, [drawer]);
-  const rest = NAV.filter(showNav).filter(n=>n.label.toLowerCase().includes(filter.trim().toLowerCase()));
+  const rest = NAV.filter(showNav).filter(n=>filter.trim() || (!MARKET_TOOLS.includes(n.key) && n.key!=='india')).filter(n=>n.label.toLowerCase().includes(filter.trim().toLowerCase()));
   return (
     <>
       <nav className="tabbar" aria-label="Main">
         <Tab to="/today" label="Home" icon={Home} />
         <Tab to="/journal" label="Journal" icon={BookOpen} />
-        <button className="tab" onClick={() => openModal('quick')} aria-label="Quick log a trade" title="Quick log"><PlusCircle size={25} strokeWidth={1.8} /><span className="tp-tab-text">Log</span></button>
-        <Tab to={disc.to} label={disc.label} icon={disc.key === 'discipline' ? Moon : disc.icon} />
+        {showNav(pick('derivatives')) ? <Tab to="/derivatives" label="F&O" icon={pick('derivatives').icon} /> : <button className="tab" onClick={() => openModal('quick')} aria-label="Quick log a trade" title="Quick log"><PlusCircle size={25} strokeWidth={1.8} /><span className="tp-tab-text">Log</span></button>}
+        <Tab to={disc.to} label={disc.key === 'progress' ? 'Goals' : disc.label} icon={disc.icon} />
         <Tab to="/profile" label="Profile" icon={UserRound} />
       </nav>
       <AnimatePresence>

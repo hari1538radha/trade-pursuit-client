@@ -55,7 +55,7 @@ export const MODULES = [
   { code: 'RISK', label: 'Sizing & portfolio', group: 'Research', C: Risk, I: Scale, desc: 'Position sizing, portfolio exposure, beta and value at risk' },
   { code: 'LEARN', label: 'Process & glossary', group: 'Research', C: Learn, I: GraduationCap, desc: 'The institutional process, what to check when, and every term explained' },
 ];
-const ALIAS = { WL: 'WATCH', WATCHLIST: 'WATCH', LIST: 'WATCH', STRENGTH: 'FXC', CSM: 'FXC', HOME: 'GLOBE', WORLD: 'GLOBE', MAP: 'GLOBE', WEI: 'MON', MONITOR: 'MON', TREE: 'HEAT', HEATMAP: 'HEAT', IMAP: 'HEAT', MOVERS: 'MOVE', MOV: 'MOVE', CHARTS: 'CHART', WALL: 'CHART', G: 'CHART', PERFORMANCE: 'PERF', RET: 'PERF', FX: 'FXC', FXIP: 'FXC', CCY: 'FXC', MACRO: 'ECO', ECON: 'ECO', CURVE: 'ECO', GC: 'DESK', XAU: 'DESK', GOLD: 'DESK', SECTOR: 'SECT', ROT: 'SECT', COT: 'FLOW', POS: 'FLOW', VIX: 'SENT', RISKON: 'SENT', CORR: 'QUANT', SIZE: 'RISK', PLAN: 'SCORE', CHECK: 'SCORE', TOP: 'NEWS', N: 'NEWS', HELP: 'LEARN', GLOSS: 'LEARN', BREADTH: 'BRDTH' };
+const ALIAS = { WL: 'WATCH', WATCHLIST: 'WATCH', LIST: 'WATCH', STRENGTH: 'FXC', CSM: 'FXC', HOME: 'MON', WORLD: 'GLOBE', MAP: 'GLOBE', WEI: 'MON', MONITOR: 'MON', TREE: 'HEAT', HEATMAP: 'HEAT', IMAP: 'HEAT', MOVERS: 'MOVE', MOV: 'MOVE', CHARTS: 'CHART', WALL: 'CHART', G: 'CHART', PERFORMANCE: 'PERF', RET: 'PERF', FX: 'FXC', FXIP: 'FXC', CCY: 'FXC', MACRO: 'ECO', ECON: 'ECO', CURVE: 'ECO', GC: 'DESK', XAU: 'DESK', GOLD: 'DESK', SECTOR: 'SECT', ROT: 'SECT', COT: 'FLOW', POS: 'FLOW', VIX: 'SENT', RISKON: 'SENT', CORR: 'QUANT', SIZE: 'RISK', PLAN: 'SCORE', CHECK: 'SCORE', TOP: 'NEWS', N: 'NEWS', HELP: 'LEARN', GLOSS: 'LEARN', BREADTH: 'BRDTH' };
 const TAPE = ['^GSPC', '^NDX', '^DJI', '^NSEI', '^BSESN', '^NSEBANK', '^GDAXI', '^FTSE', '^N225', '^HSI', 'GC=F', 'SI=F', 'CL=F', 'DX-Y.NYB', 'EURUSD=X', 'USDJPY=X', 'USDINR=X', '^TNX', '^VIX', 'BTC-USD'];
 const TAPE_NAME = { '^GSPC': 'SPX', '^NDX': 'NDX', '^DJI': 'DOW', '^NSEI': 'NIFTY', '^BSESN': 'SENSEX', '^NSEBANK': 'BANKNIFTY', '^GDAXI': 'DAX', '^FTSE': 'FTSE', '^N225': 'NIKKEI', '^HSI': 'HSI', 'GC=F': 'GOLD', 'SI=F': 'SILVER', 'CL=F': 'WTI', 'DX-Y.NYB': 'DXY', 'EURUSD=X': 'EURUSD', 'USDJPY=X': 'USDJPY', 'USDINR=X': 'USDINR', '^TNX': 'UST10Y', '^VIX': 'VIX', 'BTC-USD': 'BTC' };
 
@@ -74,7 +74,7 @@ export default function Terminal() {
 }
 
 const PREFS_KEY = 'tp.term.prefs';
-const DEFAULT_PREFS = { home: 'GLOBE', density: 'cozy', text: 'm', motion: true, tape: true, nav: 'full' };
+const DEFAULT_PREFS = { home: 'MON', density: 'cozy', text: 'm', motion: true, tape: true, nav: 'full' };
 function usePrefs() {
   const [p, setP] = useState(() => { try { return { ...DEFAULT_PREFS, ...JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') }; } catch { return DEFAULT_PREFS; } });
   useEffect(() => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(p)); } catch { /* ignore */ } }, [p]);
@@ -87,7 +87,7 @@ function Shell() {
   const [theme, setTheme] = useTermTheme();
   const [prefs, setPrefs] = usePrefs();
   const [fnRaw, ...argParts] = (params['*'] || '').split('/');
-  const raw = (fnRaw || prefs.home || 'GLOBE').toUpperCase();
+  const raw = (fnRaw || prefs.home || 'MON').toUpperCase();
   const fn = ALIAS[raw] || raw;
   const arg = argParts.length ? decodeURIComponent(argParts.join('/')) : null;
   // each admin sees only the screens the super admin gave them
@@ -97,7 +97,9 @@ function Shell() {
   const main = useRef(null);
   useEffect(() => { main.current?.scrollTo(0, 0); }, [fn, arg]);
   useEffect(() => { document.title = `${mod.code}${arg ? ` ${arg}` : ''} · Terminal`; return () => { document.title = 'Trade Pursuit'; }; }, [mod.code, arg]);
-  const groups = ['Live', 'Macro', 'Markets', 'Research'].filter((g) => allowed.some((m) => m.group === g));
+  const core = ['MON','WATCH','CHART','DESK','SECT','NEWS','CAL','RISK'];
+  const visible = prefs.allTools ? allowed : allowed.filter(m => core.includes(m.code) || m.code === mod.code);
+  const groups = ['Live', 'Macro', 'Markets', 'Research'].filter((g) => visible.some((m) => m.group === g));
   const slim = prefs.nav === 'slim';
   return (
     <div className={cx('term', theme === 'dark' && 'dark', `d-${prefs.density}`, `x-${prefs.text}`, !prefs.motion && 'still')}>
@@ -108,12 +110,13 @@ function Shell() {
           {groups.map((g) => (
             <div key={g} className="t-navg">
               <div className="t-navh">{slim ? g[0] : g}</div>
-              {allowed.filter((m) => m.group === g).map((m) => (
+              {visible.filter((m) => m.group === g).map((m) => (
                 <button key={m.code} className={cx(m.code === mod.code && 'on')} onClick={() => go(m.code)} title={`${m.code} · ${m.label}: ${m.desc}`}><m.I size={15} strokeWidth={1.8} />{!slim && <><span className="lbl">{m.label}</span><b>{m.code}</b></>}</button>
               ))}
             </div>
           ))}
-          <button className="t-navtoggle" onClick={() => setPrefs({ nav: slim ? 'full' : 'slim' })} title={slim ? 'Expand the menu' : 'Collapse the menu'}>{slim ? <ChevronsRight size={15} /> : <><ChevronsLeft size={15} /> <span className="lbl">Collapse</span></>}</button>
+          <button className="t-more-tools" onClick={()=>setPrefs({allTools:!prefs.allTools})} aria-pressed={!!prefs.allTools} title="Toggle full terminal menu">{slim?(prefs.allTools?'−':'+'):prefs.allTools?'Show essentials':'All tools ('+allowed.length+')'}</button>
+          <button className="t-navtoggle"  onClick={() => setPrefs({ nav: slim ? 'full' : 'slim' })} title={slim ? 'Expand the menu' : 'Collapse the menu'}>{slim ? <ChevronsRight size={15} /> : <><ChevronsLeft size={15} /> <span className="lbl">Collapse</span></>}</button>
         </nav>
         <main className="t-main" ref={main}>
           <select className="t-sel tp-mobile-module" aria-label="Market module" value={mod.code} onChange={e=>go(e.target.value)}>

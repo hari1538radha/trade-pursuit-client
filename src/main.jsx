@@ -9,6 +9,7 @@ import '@fontsource-variable/jetbrains-mono';
 import '@fontsource-variable/space-grotesk';
 import './styles.css';
 import './workspace.css';
+import './progress.css';
 import { warmUp } from './api/http.js';
 import { registerWorker } from './lib/push.js';
 

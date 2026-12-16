@@ -19,18 +19,16 @@ import {
 } from 'lucide-react';
 import { useApp } from '../store/AppContext.jsx';
 import { initials } from '../lib/format.js';
-import { NAV, pageByPath } from '../lib/pages.js';
+import { NAV, MARKET_TOOLS, pageByPath } from '../lib/pages.js';
 import { Logo, Seg } from './ui.jsx';
 import { ScopeSwitch } from './Scope.jsx';
 
 const groups = [
-  [
-    'Trading',
-    ['dashboard', 'today', 'journal', 'analytics', 'propfirm', 'payouts', 'strategy', 'discipline'],
-  ],
-  ['Markets', ['terminal', 'news', 'india', 'options', 'stocks', 'levels', 'goldbach']],
-  ['Personal', ['money', 'todos', 'notes', 'calm', 'quiz', 'lifestyle', 'body']],
-  ['Community', ['leaderboard', 'traders', 'access', 'profile']],
+ ['Trading', ['dashboard','today','journal','derivatives','progress','analytics']],
+ ['Accounts', ['propfirm','payouts','money']],
+ ['Research', ['markets','terminal','strategy','discipline']],
+ ['Personal', ['notes','todos','lifestyle','body','calm','quiz','leaderboard']],
+ ['Profile & access', ['profile','traders','access']],
 ];
 
 function usePreference(key, fallback) {
@@ -96,9 +94,10 @@ export function Workspace({ panel, setPanel, editing, setEditing, children }) {
   useEffect(() => {
     document.title = title + ' · Trade Pursuit';
   }, [title]);
-  const pinned = active && pins.includes(active.key);
+  const canPin = active && !MARKET_TOOLS.includes(active.key) && active.key !== 'india';
+  const pinned = canPin && pins.includes(active.key);
   const sections = [
-    ['Pinned', pins],
+    ['Pinned', pins.filter(k => !MARKET_TOOLS.includes(k) && k !== 'india')],
     ...groups.map(([label, keys]) => [label, keys.filter((k) => !pins.includes(k))]),
   ];
   const set = (name) => setPanel(panel === name ? null : name);
@@ -150,7 +149,7 @@ export function Workspace({ panel, setPanel, editing, setEditing, children }) {
       <header className="tp-toolbar">
         <div className="tp-page-name">
           <span>{title}</span>
-          {active && (
+          {canPin && (
             <button
               aria-label={pinned ? 'Unpin page' : 'Pin page'}
               title={pinned ? 'Unpin page' : 'Pin page'}
@@ -171,7 +170,7 @@ export function Workspace({ panel, setPanel, editing, setEditing, children }) {
           value={mode}
           onChange={setMode}
         />
-        <ScopeSwitch />
+        {!['derivatives','india','markets','progress'].includes(active?.key) && <ScopeSwitch />}
         <div className="tp-tools">
           <button
             title="Accounts and guardrails"
@@ -203,9 +202,9 @@ export function Workspace({ panel, setPanel, editing, setEditing, children }) {
             <Settings size={18} />
           </button>
         </div>
-        <button className="btn primary sm tp-log" onClick={() => openModal('quick')} title="Quick log (Q)">
+        {active?.key !== 'derivatives' && <button className="btn primary sm tp-log"  onClick={() => openModal('quick')} title="Quick log (Q)">
           <Plus size={16} /> Quick log
-        </button>
+        </button>}
         <button
           className="avatar"
           onClick={() => navigate('/profile')}

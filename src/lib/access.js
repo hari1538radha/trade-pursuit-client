@@ -1,6 +1,6 @@
 // Mirrors the server's src/lib/permissions.js: what each admin can open.
 export const JOURNAL_PERMS = [
-  ['options', 'Options'], ['stocks', 'Stocks'], ['goldbach', 'Goldbach'], ['levels', 'Daily levels'],
+  ['options', 'Options'], ['stocks', 'Stocks'], ['goldbach', 'Goldbach'], ['levels', 'Gold Levels'],
   ['notes', 'Notes'], ['quiz', 'Quiz'], ['calm', 'Calm'], ['payouts', 'Payouts'], ['money', 'Money'],
   ['lifestyle', 'Lifestyle'], ['traders', 'Traders (read every journal)'],
 ];

@@ -541,3 +541,20 @@
  .term .t-top,.term .t-nav,.term .t-tape,.term .t-foot,.term .tp-mobile-module {display:none}
  .term .t-panel {break-inside:avoid}
 }
+.term .t-focus {margin:0 0 14px;gap:6px}
+.term .t-focus .t-btn {padding:8px 13px;border-radius:9px;text-decoration:none}
+.term .t-focus [aria-pressed=true] {background:var(--t-amber);border-color:transparent;color:white}
+.term .t-nav button.t-more-tools {color:var(--t-cyan);font-weight:600}
+
+.term .t-monitor .t-pb {container-type:inline-size;overflow-x:auto}
+@container (max-width: 485px) {
+  .term .t-quotes :is(th,td) {padding-inline:4px}
+  .term .t-quotes td.txt {max-width:115px!important}
+}
+@container (max-width: 406px) {
+  .term .t-quotes tr>:nth-child(3) {display:none}
+  .term .t-quotes .t-spark {width:52px}
+}
+@container (max-width: 340px) {
+  .term .t-quotes tr>:nth-child(5) {display:none}
+}

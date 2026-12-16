@@ -79,6 +79,7 @@ export const httpApi = {
   },
   trades: {
     list: (p) => req('GET', `/trades${qs(p)}`),
+    saveContract: (data, id) => id ? req('PUT', '/trades/contracts/' + id, data) : req('POST', '/trades/contracts', data),
     create: (b) => req('POST', '/trades', b),
     bulk: (trades) => req('POST', '/trades/bulk', { trades }),
     update: (id, b) => req('PUT', `/trades/${id}`, b),

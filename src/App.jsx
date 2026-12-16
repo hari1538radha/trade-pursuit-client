@@ -31,6 +31,9 @@ const Payouts = lazy(() => import('./pages/Payouts.jsx'));
 const Life = lazy(() => import('./pages/Life.jsx'));
 const Access = lazy(() => import('./pages/Access.jsx'));
 const Today = lazy(() => import('./pages/Today.jsx'));
+const Derivatives = lazy(() => import('./pages/Derivatives.jsx'));
+const Progress = lazy(() => import('./pages/Progress.jsx'));
+const Markets = lazy(() => import('./pages/Markets.jsx'));
 const India = lazy(() => import('./pages/India.jsx'));
 const Todos = lazy(() => import('./pages/Todos.jsx'));
 const Discipline = lazy(() => import('./pages/Discipline.jsx'));
@@ -67,7 +70,10 @@ export default function App() {
         <Route element={<Layout />}>
           <Route index element={isNative() && !sessionStorage.getItem('tp.home') ? <HomeOnce /> : <Dashboard />} />
           <Route path="today" element={<Today />} />
-          <Route path="india" element={<India />} />
+          <Route path="derivatives" element={<Derivatives />} />
+          <Route path="progress" element={<Progress />} />
+          <Route path="markets" element={<Markets />} />
+          <Route path="india"  element={<India />} />
           <Route path="todos" element={admin(<Todos />, 'lifestyle')} />
           <Route path="discipline" element={admin(<Discipline />, 'lifestyle')} />
           <Route path="body" element={admin(<Body />, 'lifestyle')} />
