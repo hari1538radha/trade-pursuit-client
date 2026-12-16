@@ -1,7 +1,9 @@
+import { TradeTrend } from '../components/ProgressCharts.jsx';
+import { orderedTrades, progressStats } from '../lib/progress.js';
 import { tradeRecords } from '../lib/records.js';
 import ExportRows from '../components/ExportRows.jsx';
 import { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Zap, Plus, Search, LayoutGrid, List, Filter, X, Eye, EyeOff } from 'lucide-react';
 import { useApp } from '../store/AppContext.jsx';
@@ -40,6 +42,7 @@ export default function Journal() {
   }), [trades, q, f, dateParam, breakEven]);
   const s = useMemo(() => summary(filtered, breakEven), [filtered, breakEven]);
   const groups = useMemo(() => { const m = new Map(); for (const t of filtered) { if (!m.has(t.date)) m.set(t.date, []); m.get(t.date).push(t); } return [...m.entries()]; }, [filtered]);
+  const trend = useMemo(()=>view==='Trades'?null:progressStats(orderedTrades(filtered),breakEven),[filtered,breakEven,view]);
   const weekly = view === 'Weekly';
   const periods = useMemo(() => view === 'Trades' ? [] : periodStats(filtered, weekly, breakEven), [filtered, weekly, breakEven, view]);
   const report = () => {
@@ -70,6 +73,10 @@ export default function Journal() {
         <div className="row"><button className="btn" onClick={() => openModal('quick')}><Zap size={16} /> Quick Log</button><button className="btn primary" onClick={() => openModal('log')}><Plus size={16} /> Log Trade</button></div>
       </div>
 
+      <div className="row between wrap" data-fixed>
+        <Link className="pr-go" to="/derivatives">Options &amp; futures journal ↗</Link>
+        <Link className="pr-go" to={'/progress?book='+scope}>View goals &amp; scenarios ↗</Link>
+      </div>
       <div className="row between" style={{ margin: '26px 0 12px' }}><span className="eyebrow">Performance</span><button className="btn sm" onClick={toggleHide}>{hidePnl ? <EyeOff size={14} /> : <Eye size={14} />} {hidePnl ? 'Show' : 'Hide'} P&amp;L</button></div>
       <div className="grid rg-2s" style={{ gridTemplateColumns: '1.6fr 1fr 1fr 1fr' }}>
         <Reveal className="card stat"><div className="label">Total P&amp;L</div><div className="val" style={{ fontSize: 46 }}><Money value={s.total} animated /></div><div className="foot">{s.wins}W / {s.losses}L</div></Reveal>
@@ -103,6 +110,7 @@ export default function Journal() {
         </AnimatePresence>
       </div>
 
+      {view !== 'Trades' && !!periods.length && <TradeTrend data-blk="filtered-trend" stats={trend} hidden={hidePnl}/>}
       {filtered.length === 0 ? (
         <Empty icon={<Zap />} title={trades.length ? 'Nothing matches' : 'Your journal is empty'} action={!trades.length && <button className="btn primary" onClick={() => openModal('quick')}>Log your first trade</button>}>
           {trades.length ? 'Try clearing a filter.' : 'Every trade you log builds your stats, your calendar and your prop account progress.'}

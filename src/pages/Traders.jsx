@@ -1,3 +1,4 @@
+import { cash } from '../components/ProgressCharts.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Users, Search, ArrowLeft, ShieldCheck, User as UserIcon, ChevronDown, ChevronRight } from 'lucide-react';
@@ -40,7 +41,7 @@ function TraderList() {
       <div data-fixed className="page-head row between wrap" style={{ gap: 12 }}>
         <div>
           <h1 style={{ margin: 0, fontSize: 26, fontWeight: 600 }} className="row"><Users size={22} /> Traders</h1>
-          <div className="muted" style={{ fontSize: 14, marginTop: 4 }}>Every trader on the site and their journal. Admin only, read-only.</div>
+          <div className="muted" style={{ fontSize: 14, marginTop: 4 }}>USD results only. Open a trader to review their INR journal separately.</div>
         </div>
         <div className="row" style={{ gap: 10 }}>
           <Seg options={[{ value: 'live', label: 'Live money' }, { value: 'paper', label: 'Paper money' }]} value={mode} onChange={setMode} />
@@ -97,8 +98,10 @@ function TraderDetail({ id }) {
   const load = () => api.admin.user(id).then(setD).catch((e) => setErr(e.message));
   useEffect(() => { setD(null); load(); }, [id]); // eslint-disable-line
 
+  const india = useMemo(() => (d?.indiaTrades || d?.trades || []).filter(t => t.market === 'IN' && (t.mode || 'live') === mode && t.contract?.status !== 'planned'), [d, mode]);
+  const inStats = useMemo(() => summary(india), [india]);
   const be = d?.user.settings?.breakEven || 0;
-  const trades = useMemo(() => (d?.trades || []).filter((t) => (t.mode || 'live') === mode), [d, mode]);
+  const trades = useMemo(() => (d?.trades || []).filter((t) => (t.mode || 'live') === mode && t.market !== 'IN' && t.contract?.status !== 'planned'), [d, mode]);
   const s = useMemo(() => summary(trades, be), [trades, be]);
   const curve = useMemo(() => cumulative(trades), [trades]);
   const monthly = useMemo(() => {
@@ -121,7 +124,7 @@ function TraderDetail({ id }) {
       <div className="row between wrap" style={{ gap: 12, marginTop: 10 }}>
         <div>
           <h1 style={{ margin: 0, fontSize: 26, fontWeight: 600 }} className="row">{u.displayName} <span className="muted" style={{ fontSize: 16, fontWeight: 400 }}>@{u.username}</span> <RoleTag role={u.role} /></h1>
-          <div className="muted" style={{ fontSize: 14, marginTop: 4 }}>Joined {date(u.joined)} · {d.trades.length} entries · {d.accounts.length} accounts{u.bio ? ` · ${u.bio}` : ''}</div>
+          <div className="muted" style={{ fontSize: 14, marginTop: 4 }}>Joined {date(u.joined)} · {trades.length} USD entries · {india.length} INR entries · {d.accounts.length} accounts{u.bio ? ` · ${u.bio}` : ''}</div>
         </div>
         <div className="row" style={{ gap: 10 }}>
           <Seg options={[{ value: 'live', label: 'Live money' }, { value: 'paper', label: 'Paper money' }]} value={mode} onChange={setMode} />
@@ -129,6 +132,19 @@ function TraderDetail({ id }) {
         </div>
       </div>
 
+      {!!india.length && (
+        <details className="card" style={{ marginTop: 16 }}>
+          <summary style={{ cursor: 'pointer' }}>India · {cash(inStats.total, 'INR')} · {inStats.wins}W / {inStats.losses}L / {inStats.be} flat</summary>
+          <div style={{ overflowX: 'auto' }}>
+            <table className="tbl tr-tbl">
+              <thead><tr><th /><th>Date</th><th>Symbol</th><th>Side</th><th>Session</th><th>Setup</th><th className="r">Net INR</th><th className="r">R</th><th>Plan</th><th>Grade</th><th>Emotions</th><th>Account</th></tr></thead>
+              <tbody>{india.slice(0, 500).map(t => <TradeRow key={t.id} t={t} open={open === t.id} toggle={() => setOpen(open === t.id ? null : t.id)} accName={accName} />)}</tbody>
+            </table>
+          </div>
+          {india.length > 500 && <small>Showing the latest 500 entries</small>}
+        </details>
+      )}
+      <h3>USD journal</h3>
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', marginTop: 16 }}>
         {[
           ['Net P&L', money(s.total), `${s.count} trades`, s.total >= 0 ? 'var(--green)' : 'var(--red)'],
@@ -271,7 +287,7 @@ function TradeRow({ t, open, toggle, accName }) {
         <td className={t.direction === 'short' ? 'neg' : 'pos'}>{t.direction === 'short' ? 'Short' : 'Long'}</td>
         <td className="muted">{t.session || '—'}</td>
         <td className="muted">{t.playbook || '—'}</td>
-        <td className={cls('r mono', t.pnl > 0 ? 'pos' : t.pnl < 0 ? 'neg' : '')} style={{ fontWeight: 600 }}>{money(t.pnl, 2)}</td>
+        <td className={cls('r mono', t.pnl > 0 ? 'pos' : t.pnl < 0 ? 'neg' : '')} style={{ fontWeight: 600 }}>{t.market === 'IN' ? cash(t.pnl, 'INR') : money(t.pnl, 2)}</td>
         <td className="r mono">{Number.isFinite(t.realizedRR) ? `${t.realizedRR}R` : '—'}</td>
         <td>{t.followedPlan === false ? <span className="tag" style={{ color: 'var(--red)' }}>Off plan</span> : <span className="dim">On plan</span>}</td>
         <td>{t.grade || '—'}</td>

@@ -1,3 +1,5 @@
+import { TradeTrend } from '../components/ProgressCharts.jsx';
+import { orderedTrades, progressStats } from '../lib/progress.js';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -11,7 +13,7 @@ import RangeCheck from '../components/RangeCheck.jsx';
 import PremarketCard from '../components/PremarketCard.jsx';
 import Board from '../components/Board.jsx';
 import { FundedPanel, FundedStrip, ScopeTag } from '../components/Scope.jsx';
-import { OutlookCard, WeekPlan } from '../components/Insights.jsx';
+import { WeekPlan } from '../components/Insights.jsx';
 import { summary, cumulative, real, byDay } from '../lib/stats.js';
 import { longDate, today, parseYmd, dayMonth, addDays } from '../lib/dates.js';
 import { money } from '../lib/format.js';
@@ -29,6 +31,7 @@ export default function Dashboard() {
   const now = today();
   const trades = useMemo(() => range === 'All' ? history : history.filter(t => t.date <= now && t.date > addDays(now, -parseInt(range,10))), [range,history,now]);
   const s = useMemo(() => summary(trades, breakEven), [trades, breakEven]);
+  const curve = useMemo(()=>progressStats(orderedTrades(trades, now),breakEven),[trades,breakEven,now]);
   const cum = useMemo(() => cumulative(trades).map(d => ({ ...d, label:dayMonth(d.date) })), [trades]);
   const ws = addDays(now, -6);
   const week = useMemo(() => summary(history.filter(t => t.date >= ws && t.date <= now), breakEven), [history, now, ws, breakEven]);
@@ -43,7 +46,7 @@ export default function Dashboard() {
     <Board id="dashboard" className="page tp-dashboard">
       <div className="row between page-head" data-fixed>
         <div><h1 className="page-title row" style={{ gap: 10 }}>Dashboard <ScopeTag /></h1><div className="muted">{longDate(today())}</div></div>
-        <div className="row"><button className="btn sm" onClick={() => openModal('report')}>Reports</button><button className="btn sm primary" onClick={() => openModal('log')}><Plus size={14} /> Log trade</button></div>
+        <div className="row wrap"><button className="btn sm" onClick={()=>nav('/progress?book='+scope)}>Goals &amp; scenarios</button><button className="btn sm" onClick={() => openModal('report')}>Reports</button><button className="btn sm primary" onClick={() => openModal('log')}><Plus size={14} /> Log trade</button></div>
       </div>
 
       <div className="tp-performance row between wrap" data-blk="perf-head">
@@ -106,6 +109,7 @@ export default function Dashboard() {
         <div><span>Worst trade</span><b>{s.count ? <Money value={s.worst}/> : '—'}</b></div>
         <div><span>Positive days</span><b>{cum.filter(d=>d.pnl>0).length} / {cum.length}</b></div>
       </div>
+      {!!s.count&&<TradeTrend data-blk="results-trend" stats={curve} hidden={hidePnl}/>}
       <PremarketCard data-blk="premarket" />
 
       {scope === 'funded' ? <FundedPanel data-blk="funded" style={{ marginTop: 22 }} /> : <FundedStrip data-blk="funded-strip" style={{ marginTop: 22 }} />}
@@ -119,8 +123,8 @@ export default function Dashboard() {
       )}
 
       <>
-        <OutlookCard data-blk="outlook" data-span={7} style={{ marginTop: 14 }} />
-        <WeekPlan data-blk="weekplan" data-span={5} style={{ marginTop: 14 }} />
+
+        <WeekPlan data-blk="weekplan" style={{ marginTop: 14 }} />
       </>
 
       <div data-blk="range"><RangeCheck /></div>

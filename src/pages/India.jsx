@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom';
 import ExportRows from '../components/ExportRows.jsx';
 import { useMemo, useState } from 'react';
 import { IndianRupee, Plus, Pencil, Trash2, TrendingUp, TrendingDown, Receipt, Target, CalendarClock, AlertTriangle } from 'lucide-react';
@@ -17,6 +18,7 @@ const RANGES = [{ value: 'week', label: 'Week' }, { value: 'month', label: 'Mont
 
 /** Journal for NSE/BSE trades: options, futures and equity, in ₹ after every charge */
 export default function India() {
+  const navigate = useNavigate();
   const { indiaTrades, deleteTrade, confirmAsk, notify } = useApp();
   const [range, setRange] = useState('month');
   const [seg, setSeg] = useState('all');
@@ -54,6 +56,7 @@ export default function India() {
             rows:list.map(t=>[t.date,instrumentName(t.india,t.symbol),t.india?.segment,t.direction,t.india?.gross,t.india?.charges?.total,t.pnl])
           })}/>
           <Seg options={RANGES} value={range} onChange={setRange} size="sm" />
+          <button className="btn" onClick={() => navigate('/derivatives?market=IN')}>Options &amp; futures</button>
           <button className="btn primary" onClick={() => setEdit({})}><Plus size={15} /> Log trade</button>
         </div>
       </div>
@@ -140,7 +143,7 @@ export default function India() {
                   </div>
                   <div className="row" style={{ gap: 14 }}>
                     {!t.noTrade && <div style={{ textAlign: 'right' }}><div className={cls('mono', (t.pnl || 0) >= 0 ? 'pos' : 'neg')} style={{ fontWeight: 700 }}>{inr(t.pnl, { sign: true })}</div><div className="muted small">{t.entry} → {t.exit} · charges {inr(t.india?.charges?.total)}</div></div>}
-                    <button className="icon-btn" onClick={() => setEdit(t)} aria-label="Edit"><Pencil size={15} /></button>
+                    <button className="icon-btn" onClick={() => t.contract ? navigate('/derivatives?market=IN&edit=' + t.id) : setEdit(t)} aria-label="Edit" ><Pencil size={15} /></button>
                     <button className="icon-btn" onClick={() => remove(t)} aria-label="Delete"><Trash2 size={15} /></button>
                   </div>
                 </div>

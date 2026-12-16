@@ -19,13 +19,16 @@ const when = (iso) => new Date(iso).toLocaleString('en-GB', { weekday: 'short', 
 export default function Today() {
   const { user, settings, can, hiddenPages, api } = useApp();
   const nav = useNavigate();
-  const personal = can('lifestyle');
+  const personal = can('lifestyle') && !hiddenPages.has('discipline');
+  const showBody = can('lifestyle') && !hiddenPages.has('body');
+  const showTasks = can('lifestyle') && !hiddenPages.has('todos');
   const day = today();
   const monk = useMonkSafe(personal);
-  const todos = useTodosSafe(personal);
+  const todos = useTodosSafe(showTasks);
   const learn = useLearnSafe(personal);
-  const body = useDaysSafe(personal);
+  const body = useDaysSafe(showBody);
   const usdGuard = useGuard('GLOBAL');
+  const usGuard = useGuard('US');
   const inGuard = useGuard('IN');
   const [news, setNews] = useState(null);
   useEffect(() => {
@@ -51,10 +54,10 @@ export default function Today() {
   if (inRun) parts.push(mp.todayKept.length / Math.max(1, monk.active.rules.length));
   if (list.length) parts.push((list.length - open.length) / list.length);
   if (personal) parts.push(Math.min(1, ls.today / goal));
-  parts.push(usdGuard.ruleBreaks + inGuard.ruleBreaks > 0 ? 0 : 1);
+  parts.push(usdGuard.ruleBreaks + inGuard.ruleBreaks + usGuard.ruleBreaks > 0 ? 0 : 1);
   const progress = Math.round((parts.reduce((a, b) => a + b, 0) / parts.length) * 100);
   const showIndia = !hiddenPages.has('india');
-  const worst = [usdGuard, ...(showIndia ? [inGuard] : [])].sort((a, b) => ['locked', 'cooldown', 'caution', 'clear', 'off'].indexOf(a.state) - ['locked', 'cooldown', 'caution', 'clear', 'off'].indexOf(b.state))[0];
+  const worst = [usdGuard, usGuard, ...(showIndia ? [inGuard] : [])].sort((a, b) => ['locked', 'cooldown', 'caution', 'clear', 'off'].indexOf(a.state) - ['locked', 'cooldown', 'caution', 'clear', 'off'].indexOf(b.state))[0];
 
   const sections = {
     news: { label: 'News', el: (
@@ -73,7 +76,7 @@ export default function Today() {
         </div>
       </>
     ) },
-    tasks: personal && { label: 'Daily tasks', el: (
+    tasks: personal && showTasks && { label: 'Daily tasks', el: (
       <>
         <h2 className="section-title">Daily Tasks:</h2>
         <div className="task-tiles">
@@ -103,24 +106,24 @@ export default function Today() {
         text={inRun ? (monk.active.notes?.[day] || `Day ${mp.dayNo} of ${monk.active.days} · ${mp.streak} perfect days in a row. Tick your rules and write one line about today.`) : 'Start a 21, 30 or 90 day monk mode and tick your rules every night.'} />
     ) },
     guard: { label: 'Trading guard', card: true, el: (
-      <RowCard tone="peach" icon={<Clock3 size={22} />} title={`Trading guard: ${GUARD_LABEL[worst.state]}`} onClick={() => nav(showIndia && worst === inGuard ? '/india' : '/journal')}
-        text={worst.reasons[0] || `USD ${money(usdGuard.pnl, { cents: false })} · ${usdGuard.trades} trade${usdGuard.trades === 1 ? '' : 's'}${showIndia ? ` · India ${inr(inGuard.pnl, { sign: true })} · ${inGuard.trades} trade${inGuard.trades === 1 ? '' : 's'}` : ''}. Only A+ setups.`} />
+      <RowCard tone="peach" icon={<Clock3 size={22} />} title={`Trading guard: ${GUARD_LABEL[worst.state]}`} onClick={() => nav(worst===usGuard?'/derivatives?market=US':showIndia && worst === inGuard ? '/india' : '/journal')}
+        text={worst.reasons[0] || `USD ${money(usdGuard.pnl, { cents: false })} · ${usdGuard.trades} trade${usdGuard.trades === 1 ? '' : 's'}${showIndia ? ` · India ${inr(inGuard.pnl, { sign: true })} · ${inGuard.trades} trade${inGuard.trades === 1 ? '' : 's'}` : ''} · US F&O ${money(usGuard.pnl)}`} />
     ) },
-    body: personal && { label: 'Body', card: true, el: (
+    body: showBody && { label: 'Body', card: true, el: (
       <RowCard tone="mint" icon={<HeartPulse size={22} />} title={j.now ? `Body: ${j.now.trend} kg${j.weekly != null ? ` · ${j.weekly > 0 ? '+' : ''}${j.weekly} kg a week` : ''}` : 'Body: log your weight'} onClick={() => nav('/body')}
         text={`Eaten ${Math.round(intakeOf(d) || 0).toLocaleString('en-IN')}${target ? ` of ${target.toLocaleString('en-IN')}` : ''} kcal · ${d.steps != null ? `${d.steps.toLocaleString('en-IN')} steps` : 'no steps yet'}${j.eta ? ` · goal by ${new Date(`${j.eta}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : ''}`} />
     ) },
-    list: personal && { label: "Today's list", card: true, el: (
+    list: showTasks && { label: "Today's list", card: true, el: (
       <RowCard tone="pink" icon={<ListChecks size={22} />} title={list.length ? `Today's list: ${list.length - open.length} of ${list.length} done` : "Today's list"} onClick={() => nav('/todos')}
         text={open.length ? open.slice(0, 3).map((t) => `${t.time ? `${t.time} ` : ''}${t.title}`).join(' · ') : list.length ? 'All done. Well kept.' : 'Plan the day: pre-market prep, a backtest block, a workout.'} />
     ) },
     learning: personal && { label: 'Learning streak', card: true, el: ls.streak > 1 ? <RowCard tone="lav" icon={<BookOpenCheck size={22} />} title={`Learning streak: ${ls.streak} days`} onClick={() => nav('/discipline')} text={`${(ls.weekMin / 60).toFixed(1)} h this week${ls.backtest.trades ? ` · ${ls.backtest.trades} trades backtested` : ''}.`} /> : null },
     india: showIndia && { label: 'Indian markets', card: true, el: <RowCard tone="lav" icon={<IndianRupee size={22} />} title={`India F&O: ${inr(inGuard.pnl, { sign: true })} today`} onClick={() => nav('/india')} text={`${inGuard.trades} trade${inGuard.trades === 1 ? '' : 's'}${inGuard.maxTrades ? ` of ${inGuard.maxTrades}` : ''} · ${GUARD_LABEL[inGuard.state]}. Log NSE options, futures and equity.`} /> },
   };
-  const DEFAULT = ['news', 'tasks', 'progress', 'day', 'guard', 'body', 'list', 'learning', 'india'];
+  const DEFAULT = ['guard','news','progress','tasks','day','list','learning','india','body'];
   const home = settings.home || {};
   const order = [...(home.order || []).filter((k) => DEFAULT.includes(k)), ...DEFAULT.filter((k) => !(home.order || []).includes(k))].filter((k) => sections[k]);
-  const hidden = new Set(home.hidden || ['india']);
+  const hidden = new Set(home.hidden || ['india','day','learning']);
   const [editing, setEditing] = useState(false);
   const shown = order.filter((k) => !hidden.has(k));
   // Consecutive cards share one stack (spacing like the template)
@@ -137,7 +140,7 @@ export default function Today() {
         ? <div key={b.cards.join()} className="home-cards">{b.cards.map((k) => <div key={k} style={{ display: 'contents' }}>{sections[k].el}</div>)}</div>
         : <div key={b.k}>{sections[b.k].el}</div>))}
       {inRun && mp.streak >= 3 && <p className="muted small center" style={{ marginTop: 14 }}><Flame size={13} className="gold" /> {mp.streak} perfect days. Don't break the chain tonight.</p>}
-      {!personal && <p className="muted small center" style={{ marginTop: 14 }}><CheckCircle2 size={13} /> Ask the super admin for the personal pages (to-do, discipline, body).</p>}
+      {!can('lifestyle') && <p className="muted small center" style={{ marginTop: 14 }}><CheckCircle2 size={13} /> Ask the super admin for the personal pages (to-do, discipline, body).</p>}
       {editing && <HomeEditor order={order} hidden={hidden} sections={sections} onClose={() => setEditing(false)} />}
     </div>
   );

@@ -9,18 +9,20 @@ import { initials, cls } from '../lib/format.js';
 
 /** You: who you are as a trader (from your own trades) and every report in one place */
 export default function Profile() {
-  const { user, trades, indiaTrades, openModal, can, hiddenPages, settings } = useApp();
+  const { user, trades, openModal, can, hiddenPages, settings } = useApp();
   const [edit, setEdit] = useState(false);
-  const sides = useMemo(() => tradingSides([...trades, ...indiaTrades]), [trades, indiaTrades]);
+  const sides = useMemo(() => tradingSides(trades), [trades]);
   const role = settings.tagline || (user.role === 'superadmin' ? 'Trader · owner' : user.role === 'admin' ? 'Trader · admin' : 'Trader');
   const reports = [
+    !hiddenPages.has('progress') && { tone:'lav', icon:BarChart3, title:'Goals & scenarios', text:'Progress, win rate and outcomes', to:'/progress' },
+    !hiddenPages.has('derivatives') && { tone:'mint', icon:CalendarRange, title:'Options & futures',text:'India and US plans and results',to:'/derivatives' },
     { tone: 'lav', icon: BarChart3, title: 'Analytics report', text: 'Win rate, R, sessions and setups', to: '/analytics', mark: true },
     { tone: 'mint', icon: CalendarRange, title: 'Monthly report', text: 'PDF of any month or week', onClick: () => openModal('report'), mark: true },
     can('lifestyle') && { tone: 'peach', icon: SquareCheckBig, title: 'Discipline report', text: 'Monk mode, learning and tilt check', to: '/discipline', mark: true },
-    can('lifestyle') && { tone: 'pink', icon: Heart, title: 'Body report', text: 'Weight, food and Apple Health', to: '/body' },
+    !hiddenPages.has('body') && can('lifestyle') && { tone: 'pink', icon: Heart, title: 'Body report', text: 'Weight, food and Apple Health', to: '/body' },
     !hiddenPages.has('india') && { tone: 'lav', icon: IndianRupee, title: 'India F&O', text: 'Net P&L after every charge', to: '/india' },
     can('payouts') && { tone: 'mint', icon: HandCoins, title: 'Payouts report', text: 'Prop-firm purchases vs payouts', to: '/payouts' },
-    can('lifestyle') && { tone: 'peach', icon: ListChecks, title: 'To-do & reminders', text: 'Your daily list', to: '/todos' },
+    !hiddenPages.has('todos') && can('lifestyle') && { tone: 'peach', icon: ListChecks, title: 'To-do & reminders', text: 'Your daily list', to: '/todos' },
   ].filter(Boolean);
   return (
     <div className="page profile-page">
@@ -37,16 +39,16 @@ export default function Profile() {
         </div>
       </div>
 
-      <h3 className="side-title">Strong side:</h3>
+      <h3 className="side-title">Global journal · strengths</h3>
       <div className="row wrap" style={{ gap: 8 }}>
         {sides.strong.length ? sides.strong.map((s) => <span key={s} className="side-tag mint">{s}</span>) : <span className="muted small">Log at least 5 trades with sessions and emotions to see this.</span>}
       </div>
-      <h3 className="side-title">Weak side:</h3>
+      <h3 className="side-title">Global journal · areas to review</h3>
       <div className="row wrap" style={{ gap: 8 }}>
         {sides.weak.length ? sides.weak.map((s) => <span key={s} className="side-tag peach">{s}</span>) : <span className="muted small">{sides.strong.length ? 'Nothing costing you money stands out. Keep it that way.' : '—'}</span>}
       </div>
 
-      <h2 className="section-title" style={{ marginTop: 34 }}>My Reports:</h2>
+      <h2 className="section-title" style={{ marginTop: 34 }}>My reports</h2>
       <div className="report-grid">
         {reports.map((r) => {
           const I = r.icon;

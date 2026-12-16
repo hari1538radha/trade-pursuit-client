@@ -42,7 +42,7 @@ export function recordsPdf({ title, columns, rows, summary = [] }) {
     const cells = row.map((v, j) =>
       doc.splitTextToSize(
         clean(
-          typeof v === 'number' && !/^(Days|Trades|Wins|Losses|Flat|Purchases|Payouts)$/.test(columns[j])
+          typeof v === 'number' && !/^(Days|Trades|Wins|Losses|Flat|Purchases|Payouts|Qty|Trades ahead)$/.test(columns[j])
             ? v.toFixed(2)
             : v,
         ),

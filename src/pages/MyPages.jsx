@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { PanelsTopLeft, Eye, EyeOff, RotateCcw } from 'lucide-react';
 import { useApp } from '../store/AppContext.jsx';
 import { Toggle } from '../components/ui.jsx';
-import { NAV } from '../lib/pages.js';
+import { NAV, DEFAULT_HIDDEN } from '../lib/pages.js';
 import { cls } from '../lib/format.js';
 
 /** Choose which pages show in your menus (web and iPhone). Hidden pages still open from a link. */
@@ -26,9 +26,9 @@ export default function MyPages() {
         <div>
           <div className="eyebrow">Your app, your way</div>
           <h1 className="row" style={{ margin: '4px 0 0' }}><PanelsTopLeft size={24} /> My pages</h1>
-          <div className="muted" style={{ marginTop: 4 }}>Turn pages on or off. Off pages leave your menus on every device; your data stays.</div>
+          <div className="muted" style={{ marginTop: 4 }}>Choose what appears in your menus. Trading essentials hides personal extras and keeps your records.</div>
         </div>
-        {hiddenPages.size > 0 && <button className="btn sm" onClick={() => set([])}><RotateCcw size={14} /> Show all</button>}
+        <div className="row wrap"><button className="btn sm" onClick={()=>set(DEFAULT_HIDDEN)}>Trading essentials</button>{hiddenPages.size > 0 && <button className="btn sm" onClick={() => set([])}><RotateCcw size={14} /> Show all</button>}</div>
       </div>
       <p className="muted small" style={{ marginTop: 12 }}>{shown} of {mine.length} pages showing</p>
       <div className="card" style={{ padding: '4px 14px' }}>

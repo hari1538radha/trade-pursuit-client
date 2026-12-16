@@ -1,12 +1,18 @@
 // Every page in the app menu, with who can open it. My pages (toggles) and the menus read this list.
-import { Sun, LayoutGrid, BookOpen, IndianRupee, Newspaper, Target, BarChart3, Building2, Trophy, Activity, LineChart, Gem, Sigma, NotebookPen, GraduationCap, HandCoins, Wallet, HeartPulse, Users, KeyRound, ListChecks, ShieldCheck, Scale, Leaf, UserRound } from 'lucide-react';
+import { ChartNoAxesCombined, CandlestickChart, PanelsTopLeft, Sun, LayoutGrid, BookOpen, IndianRupee, Newspaper, Target, BarChart3, Building2, Trophy, Activity, LineChart, Gem, Sigma, NotebookPen, GraduationCap, HandCoins, Wallet, HeartPulse, Users, KeyRound, ListChecks, ShieldCheck, Scale, Leaf, UserRound } from 'lucide-react';
 
+// Secondary features remain opt-in from My pages. Existing choices take precedence.
+export const DEFAULT_HIDDEN = ['body','calm','todos','leaderboard','quiz','lifestyle','notes'];
+export const MARKET_TOOLS = ['options','stocks','goldbach','levels','news'];
 export const NAV = [
+  { key:'derivatives',to:'/derivatives',label:'Options & futures',icon:CandlestickChart,hint:'India and US trades, plans, calls and puts' },
+  { key:'progress',to:'/progress',label:'Goals & scenarios',icon:ChartNoAxesCombined,hint:'Win rate, drawdown and possible outcomes' },
+  { key:'markets',to:'/markets',label:'Market Tools',icon:PanelsTopLeft,fixed:true,hint:'India, US and gold' },
   { key: 'today', to: '/today', label: 'Today', icon: Sun, fixed: true },
   { key: 'profile', to: '/profile', label: 'Profile', icon: UserRound, fixed: true },
   { key: 'dashboard', to: '/', label: 'Dashboard', icon: LayoutGrid, end: true },
-  { key: 'journal', to: '/journal', label: 'Journal', icon: BookOpen },
-  { key: 'india', to: '/india', label: 'India F&O', icon: IndianRupee, hint: 'NSE/BSE options, futures and equity in ₹' },
+  { key: 'journal', to: '/journal', label: 'Trade journal', icon: BookOpen },
+  { key: 'india', to: '/india', label: 'India detail', icon: IndianRupee, hint: 'NSE/BSE options, futures and equity in ₹' },
   { key: 'todos', to: '/todos', label: 'To-do', icon: ListChecks, perm: 'lifestyle' },
   { key: 'discipline', to: '/discipline', label: 'Discipline', icon: ShieldCheck, perm: 'lifestyle', hint: 'Monk mode, learning, revenge check' },
   { key: 'body', to: '/body', label: 'Body', icon: Scale, perm: 'lifestyle', hint: 'Weight, food and Apple Health' },
@@ -15,10 +21,10 @@ export const NAV = [
   { key: 'analytics', to: '/analytics', label: 'Analytics', icon: BarChart3 },
   { key: 'propfirm', to: '/propfirm', label: 'Propfirm', icon: Building2 },
   { key: 'leaderboard', to: '/leaderboard', label: 'Leaderboard', icon: Trophy },
-  { key: 'options', to: '/options', label: 'Options', icon: Activity, perm: 'options' },
+  { key: 'options', to: '/options', label: 'Option Chain', icon: Activity, perm: 'options' },
   { key: 'stocks', to: '/stocks', label: 'Stocks', icon: LineChart, perm: 'stocks' },
   { key: 'goldbach', to: '/goldbach', label: 'Goldbach', icon: Gem, perm: 'goldbach' },
-  { key: 'levels', to: '/levels', label: 'Daily levels', icon: Sigma, perm: 'levels' },
+  { key: 'levels', to: '/levels', label: 'Gold Levels', icon: Sigma, perm: 'levels' },
   { key: 'notes', to: '/notes', label: 'Notes', icon: NotebookPen, perm: 'notes' },
   { key: 'quiz', to: '/quiz', label: 'Quiz', icon: GraduationCap, perm: 'quiz' },
   { key: 'calm', to: '/calm', label: 'Calm', icon: Leaf, perm: 'calm', menuOnly: true },

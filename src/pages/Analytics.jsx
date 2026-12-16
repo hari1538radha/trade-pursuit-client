@@ -1,3 +1,5 @@
+import { TradeTrend } from '../components/ProgressCharts.jsx';
+import { orderedTrades, progressStats } from '../lib/progress.js';
 import { tradeRecords } from '../lib/records.js';
 import ExportRows from '../components/ExportRows.jsx';
 import { useMemo, useState } from 'react';
@@ -36,6 +38,7 @@ export default function Analytics() {
     return t;
   }, [all, range, acct]);
   const s = useMemo(() => summary(trades, breakEven), [trades, breakEven]);
+  const trend = useMemo(()=>progressStats(orderedTrades(trades,today()),breakEven),[trades,breakEven]);
   const go = (t) => { setTab(t); document.getElementById(`sec-${t}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 
   if (!real(all).length) return (
@@ -83,6 +86,7 @@ export default function Analytics() {
       </section>
 
       <section id="sec-Performance" style={{ scrollMarginTop: 80 }}>
+        <TradeTrend stats={trend} hidden={hidePnl} initial="Drawdown"/>
         <BigTitle tagline="What you trade, and which setups pay.">Performance</BigTitle>
         <Performance trades={trades} be={breakEven} />
       </section>

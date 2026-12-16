@@ -60,7 +60,17 @@ export function mistakeFeed(trades, settings, today) {
   const all = mistakesIn(week, settings);
   const todays = all.filter((m) => m.trade.date === today);
   const counts = new Map();
-  for (const m of all) { const c = counts.get(m.code) || { code: m.code, text: m.text, n: 0, cost: 0, ids: new Set() }; c.n++; if (!c.ids.has(m.trade.id)) { c.ids.add(m.trade.id); c.cost += m.trade.pnl || 0; } counts.set(m.code, c); }
+  for (const m of all) {
+    const market = m.trade.market || 'GLOBAL';
+    const key = market + '-' + m.code;
+    const c = counts.get(key) || { key, market, code: m.code, text: m.text, n: 0, cost: 0, ids: new Set() };
+    c.n++;
+    if (!c.ids.has(m.trade.id)) {
+      c.ids.add(m.trade.id);
+      c.cost += m.trade.pnl || 0;
+    }
+    counts.set(key, c);
+  }
   return { today: todays, week: [...counts.values()].sort((a, b) => b.n - a.n || a.cost - b.cost) };
 }
 

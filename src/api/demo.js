@@ -181,6 +181,9 @@ export const demoApi = {
     },
   },
   trades: {
+    async saveContract(data, id) {
+      return id ? this.update(id, data) : this.create(data);
+    },
     async list(p = {}) {
       const uid = me().id;
       let t = db.trades.filter((x) => x.user === uid);
@@ -374,7 +377,7 @@ export const demoApi = {
       return wait({ users: db.users.map((u) => {
         const stats = {};
         for (const mode of ['live', 'paper']) {
-          const ts = db.trades.filter((t) => t.user === u.id && (t.mode || 'live') === mode && !t.noTrade);
+          const ts = db.trades.filter((t) => t.user === u.id && (t.mode || 'live') === mode && !t.noTrade && t.market !== 'IN' && t.contract?.status !== 'planned');
           if (!ts.length) continue;
           const ds = ts.map((t) => t.date).sort();
           stats[mode] = { trades: ts.length, pnl: ts.reduce((a, t) => a + (t.pnl || 0), 0), wins: ts.filter((t) => t.pnl > 0).length, losses: ts.filter((t) => t.pnl < 0).length, offPlan: ts.filter((t) => t.followedPlan === false).length, first: ds[0], last: ds.at(-1) };
@@ -388,7 +391,8 @@ export const demoApi = {
       return wait({
         user: { id: u.id, username: u.username, displayName: u.displayName, role: u.role || 'user', joined: u.createdAt, bio: u.bio, settings: { breakEven: u.settings?.breakEven || 0, donts: u.settings?.donts || [] } },
         accounts: db.accounts.filter((a) => a.user === uid),
-        trades: db.trades.filter((t) => t.user === uid).sort((a, b) => b.date.localeCompare(a.date)),
+        indiaTrades: db.trades.filter((t) => t.user === uid && t.market === 'IN' && t.contract?.status !== 'planned').sort((a, b) => b.date.localeCompare(a.date)),
+        trades: db.trades.filter((t) => t.user === uid && t.market !== 'IN' && t.contract?.status !== 'planned').sort((a, b) => b.date.localeCompare(a.date)),
         plans: db.plans.filter((p) => p.user === uid).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 30),
       });
     },

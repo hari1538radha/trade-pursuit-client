@@ -11,6 +11,7 @@ import { cls } from '../lib/format.js';
 
 const usd = (n) => `${n < 0 ? '−' : '+'}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
 const pnlOf = (t) => (t.market === 'IN' ? inr(t.pnl, { sign: true }) : usd(t.pnl || 0));
+const weekResult = (w, hide) => (w.market === 'GLOBAL' ? 'Global' : w.market) + (hide ? '' : ' · ' + pnlOf({market:w.market,pnl:w.cost}));
 const nameOf = (t) => (t.market === 'IN' ? instrumentName(t.india, t.symbol) : t.symbol || 'Trade');
 const timeOf = (at) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
@@ -27,11 +28,12 @@ export function useMistakes() {
  * Tap it for the full list.
  */
 export default function WeekTicker() {
+  const {hidePnl} = useApp();
   const feed = useMistakes();
   const [open, setOpen] = useState(false);
   const items = [
     ...feed.today.map((m) => ({ key: `t${m.trade.id}${m.code}`, hot: true, main: m.text, sub: `${nameOf(m.trade)} · ${timeOf(m.at)}` })),
-    ...feed.week.slice(0, 6).map((w) => ({ key: `w${w.code}`, main: `${MISTAKE_LABEL[w.code]} ×${w.n}`, sub: `this week · ${usd(w.cost)}` })),
+    ...feed.week.slice(0, 6).map((w) => ({ key: `w${w.key}`, main: `${MISTAKE_LABEL[w.code]} ×${w.n}`, sub: `this week · ${weekResult(w, hidePnl)}` })),
   ];
   if (!items.length) return <div className="wk-ticker empty-tick"><ShieldCheck size={14} /> <span className="live-dot ok" /> Live · no mistakes this week. Keep it clean.</div>;
   const strip = items.map((x) => <span key={x.key} className={cls('wk-item', x.hot && 'hot')}><b>{x.main}</b><span className="wk-why"> · {x.sub}</span></span>);
@@ -47,6 +49,7 @@ export default function WeekTicker() {
 }
 
 function MistakesSheet({ open, onClose, feed }) {
+  const {hidePnl} = useApp();
   return createPortal(
     <AnimatePresence>
       {open && (
@@ -58,15 +61,15 @@ function MistakesSheet({ open, onClose, feed }) {
             {feed.today.length ? feed.today.map((m) => (
               <div key={`${m.trade.id}${m.code}`} className={cls('mistake-row', m.level)}>
                 <AlertTriangle size={15} />
-                <span className="grow" style={{ minWidth: 0 }}><b>{m.text}</b><span className="muted small" style={{ display: 'block' }}>{nameOf(m.trade)} · {timeOf(m.at)} · {pnlOf(m.trade)}</span></span>
+                <span className="grow" style={{ minWidth: 0 }}><b>{m.text}</b><span className="muted small" style={{ display: 'block' }}>{nameOf(m.trade)} · {timeOf(m.at)} · {hidePnl?'•••':pnlOf(m.trade)}</span></span>
               </div>
             )) : <p className="muted small">Nothing today. That is the job.</p>}
             <div className="label" style={{ marginTop: 14 }}>Last 7 days</div>
             {feed.week.length ? feed.week.map((w) => (
-              <div key={w.code} className="mistake-row week">
+              <div key={w.key} className="mistake-row week">
                 <span className="mk-n">{w.n}×</span>
                 <span className="grow">{MISTAKE_LABEL[w.code]}</span>
-                <span className={cls('mono small', w.cost < 0 ? 'neg' : 'muted')}>{usd(w.cost)}</span>
+                <span className={cls('mono small', w.cost < 0 ? 'neg' : 'muted')}>{weekResult(w, hidePnl)}</span>
               </div>
             )) : <p className="muted small">A clean week.</p>}
             <Link to="/discipline" className="btn" style={{ width: '100%', marginTop: 12 }} onClick={onClose}><Leaf size={15} /> Revenge & tilt check</Link>

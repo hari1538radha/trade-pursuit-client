@@ -1,3 +1,5 @@
+import { loadHistory } from '../lib/history.js';
+import { DEFAULT_HIDDEN } from '../lib/pages.js';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api, getToken, setToken } from '../api/index.js';
 import { can, canAnyTerminal } from '../lib/access.js';
@@ -13,7 +15,8 @@ export const useApp = () => useContext(Ctx);
 export function AppProvider({ children }) {
   const [user, setUser] = useState(null);
   const [booting, setBooting] = useState(true);
-  const [allTrades, setAllTrades] = useState([]);
+  const [records, setAllTrades] = useState([]);
+  const allTrades = useMemo(() => records.filter(t => t.contract?.status !== 'planned'), [records]);
   const [accounts, setAccounts] = useState([]);
   const [mode, setModeState] = useState(() => localStorage.getItem('edgelog.mode') || 'live');
   // Evals / Funded view (top bar). Funded = trades on a funded (master) account.
@@ -44,8 +47,10 @@ export function AppProvider({ children }) {
   const toggleHide = () => setHidePnl((h) => { localStorage.setItem('edgelog.hide', h ? '0' : '1'); return !h; });
 
   const loadData = useCallback(async () => {
-    const [t, a] = await Promise.all([api.trades.list(), api.accounts.list()]);
-    setAllTrades(t.trades);
+    const token = getToken();
+    const [history, a] = await Promise.all([loadHistory(api.trades.list, () => getToken() === token), api.accounts.list()]);
+    if (getToken() !== token) return;
+    setAllTrades(history);
     setAccounts(a.accounts);
   }, []);
 
@@ -129,6 +134,14 @@ export function AppProvider({ children }) {
       islandCooldown(g.until, g.streak, trade.market).catch(() => {});
     }
   };
+  const saveContract = async (data, id) => {
+    const { trade } = await api.trades.saveContract({ ...data, mode }, id);
+    setAllTrades(rows => id ? rows.map(t => t.id === id ? trade : t) : [trade,...rows]);
+    if (trade.contract.status === 'closed' && (!id || !allTrades.some(t => t.id === id))) {
+      afterSave(trade, [trade, ...allTrades]);
+    }
+    return trade;
+  };
   const saveTrade = async (data, id) => {
     if (id) {
       const { trade } = await api.trades.update(id, data);
@@ -148,9 +161,11 @@ export function AppProvider({ children }) {
   const removeAccount = async (id) => { await api.accounts.remove(id); setAccounts((x) => x.filter((a) => a.id !== id)); await loadData(); };
 
   // The USD journal (prop firms, CFDs, futures) and the Indian markets journal (₹) are kept apart
-  const trades = useMemo(() => allTrades.filter((t) => (t.mode || 'live') === mode && t.market !== 'IN'), [allTrades, mode]);
+  const trades = useMemo(() => allTrades.filter((t) => (t.mode || 'live') === mode && (t.market || 'GLOBAL') === 'GLOBAL'), [allTrades, mode]);
   const indiaTrades = useMemo(() => allTrades.filter((t) => (t.mode || 'live') === mode && t.market === 'IN'), [allTrades, mode]);
-  const hiddenPages = useMemo(() => new Set(user?.settings?.hiddenPages || []), [user?.settings?.hiddenPages]);
+  const usTrades = useMemo(() => allTrades.filter(t => t.mode === mode && t.market === 'US'), [allTrades,mode]);
+  const contractPlans = useMemo(() => records.filter(t => t.mode === mode && t.contract?.status === 'planned'), [records,mode]);
+  const hiddenPages = useMemo(() => new Set(user?.settings?.hiddenPages ?? DEFAULT_HIDDEN), [user?.settings?.hiddenPages]);
   // Evals view: trades not on a funded account (evals, personal, no account). Funded view: trades on a funded account.
   // A trade copied to both kinds shows in both; "No trade day" entries show in both.
   const fundedIds = useMemo(() => new Set(accounts.filter((a) => a.kind === 'funded').map((a) => a.id)), [accounts]);
@@ -163,7 +178,7 @@ export function AppProvider({ children }) {
   const scopeAccounts = useMemo(() => accounts.filter((a) => (scope === 'funded' ? a.kind === 'funded' : a.kind !== 'funded')), [accounts, scope]);
 
   const value = {
-    api, user, booting, waking, theme, setTheme, toggleTheme, trades, indiaTrades, hiddenPages, allTrades, accounts, mode, setMode, hidePnl, toggleHide,
+    api, user, booting, waking, theme, setTheme, toggleTheme, trades, indiaTrades, usTrades, contractPlans, saveContract, hiddenPages, allTrades, accounts, mode, setMode, hidePnl, toggleHide,
     scope, setScope, scoped, inScope, fundedIds, scopeAccounts, track, usdInr: user?.settings?.finance?.usdInr || 94.4,
     signIn, signInToken, signOut, updateUser, loadData, saveTrade, deleteTrade, importTrades,
     addAccounts, updateAccount, removeAccount, notify, toast, modal, mistakeAlert, closeMistake: () => setMistakeAlert(null),
