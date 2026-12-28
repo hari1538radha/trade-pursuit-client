@@ -26,10 +26,10 @@ export function AppProvider({ children }) {
   const [ask, setAsk] = useState(null); // {msg, type, resolve}
   const [hidePnl, setHidePnl] = useState(() => localStorage.getItem('edgelog.hide') === '1');
   // Preserve the theme selected on this device.
-  const [theme, setThemeState] = useState(() => localStorage.getItem('edgelog.theme') || 'light');
+  const [theme, setThemeState] = useState(() => localStorage.getItem('edgelog.theme') || 'dark');
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#ffffff' : '#101724');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#ffffff' : '#0c0c1a');
   }, [theme]);
   const setTheme = (t) => { localStorage.setItem('edgelog.theme', t); setThemeState(t); };
   const toggleTheme = () => setTheme(theme === 'light' ? 'dark' : 'light');

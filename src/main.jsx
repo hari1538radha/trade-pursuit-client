@@ -10,9 +10,17 @@ import '@fontsource-variable/space-grotesk';
 import './styles.css';
 import './workspace.css';
 import './progress.css';
+import './aurora.css';
 import { warmUp } from './api/http.js';
 import { registerWorker } from './lib/push.js';
 
+// Only the standalone sample build seeds a fictional account. Never hit the HTTP API here.
+if (import.meta.env.VITE_DEMO === 'true' && import.meta.env.VITE_SAMPLE_START === 'true') {
+  const { api, getToken } = await import('./api/index.js');
+  if (!getToken() && api.demo) {
+    try { await api.sample(); } catch { /* fall back to the demo welcome screen */ }
+  }
+}
 if (import.meta.env.VITE_DEMO !== 'true') warmUp();
 registerWorker();
 

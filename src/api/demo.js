@@ -610,6 +610,18 @@ export const demoApi = {
         });
       }
     }
+    // Enrich only the generated sample trades. Keep the seed sequence stable.
+    db.trades.filter(t=>t.user===uid).forEach((t,i)=>{
+      const [h,m]=t.entryTime.split(':').map(Number);
+      const end=h*60+m+2+(i*7)%69;
+      t.exitTime=String(Math.floor(end/60)).padStart(2,'0')+':'+String(end%60).padStart(2,'0');
+      t.exitHow=t.pnl<0?'sl':i%2?'tp':'manual';
+      t.mae=t.pnl<0?-t.pnl:15+(i*37)%140;
+      t.mfe=Math.max(0,t.pnl)+10+(i*47)%200;
+      if(i%2)t.confluences.push('15m bias aligned');
+      if(i%3)t.confluences.push('30m bias aligned');
+      if(i%4===0)t.confluences.push('Asia high sweep','1m CHoCH');
+    });
     me().role = 'superadmin'; // the preview signs you in as the owner (super admin)
     me().settings.country = 'IN';
     // Two sample friends (normal users) so the admin Traders page has people to show
@@ -624,6 +636,20 @@ export const demoApi = {
       let s2 = 31 + fi * 17; const r2 = () => ((s2 = (s2 * 16807) % 2147483647) / 2147483647);
       for (const t of mine) if (r2() < 0.8) db.trades.push({ ...t, id: id(), user: f.id, accounts: [acc.id], pnl: Math.round(t.pnl * k * (0.6 + r2() * 0.8) - (t.followedPlan ? 0 : 60 * k)) });
     });
+    // Sample derivative data stays in the browser and is never sent to the server.
+    const {draftFor,prepareContract}=await import('../lib/contracts.js');
+    for(const market of ['IN','US']){
+      const india=market==='IN',unit=india?100:1;
+      for(const [i,t] of mine.slice(0,20).entries()){
+        const exit=(2+(i%3===0?-.5:.45))*unit;
+        const draft={...draftFor(market,{},'closed',india?'NIFTY':'SPY'),date:t.date,expiry:addDays(t.date,7),
+          strike:india?25000:600,multiplier:india?65:100,entry:2*unit,exit,stopLoss:1.5*unit,target:3*unit,
+          right:i%2?'put':'call',feeSource:'manual',fees:india?45:1,entryTime:india?'10:10':'09:45',exitTime:india?'10:25':'10:05',
+          playbook:t.playbook,confluences:t.confluences,emotionsPos:t.emotionsPos,emotionsNeg:t.emotionsNeg,followedPlan:t.followedPlan,exitHow:i%3===0?'sl':'manual'};
+        const result=prepareContract(draft,market);
+        if(result.data)db.trades.push({...result.data,id:id(),user:uid,mode:'live',createdAt:now(),updatedAt:now()});
+      }
+    }
     // Sample usage log (last 21 days) so the Admins page heatmaps have something to show
     db.activity ||= [];
     const feats = ['dashboard', 'journal', 'analytics', 'quick-log', 'payouts', 'terminal', 'strategy', 'leaderboard', 'propfirm'];

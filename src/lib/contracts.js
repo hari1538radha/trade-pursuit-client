@@ -48,6 +48,12 @@ export function draftFor(market, trade = {}, status = 'closed', symbol = '', seg
     fees: c.fees ?? '',
     followedPlan: trade.followedPlan !== false,
     playbook: trade.playbook || '',
+    confluences: trade.confluences || [],
+    emotionsPos: trade.emotionsPos || [],
+    emotionsNeg: trade.emotionsNeg || [],
+    mae: trade.mae ?? '',
+    mfe: trade.mfe ?? '',
+    exitHow: trade.exitHow || '',
     notes: trade.notes || '',
     grade: trade.grade || '',
     ruleBreak: trade.ruleBreak || '',
@@ -121,6 +127,8 @@ export function prepareContract(f, market, settings = {}, prior) {
     original,
     ...(india && { product: f.product }),
   };
+  if (!planning && [n(f.mae), n(f.mfe)].some(v=>v!=null && (!Number.isFinite(v) || v<0 || v>1e12)))
+    return { error: 'Record MAE and MFE as positive cash amounts or zero.' };
   const data = {
     market,
     date: f.date,
@@ -133,6 +141,12 @@ export function prepareContract(f, market, settings = {}, prior) {
     exitTime: planning ? '' : f.exitTime,
     direction: f.direction,
     playbook: f.playbook,
+    confluences: f.confluences || [],
+    ...(!planning && {
+      emotionsPos: f.emotionsPos || [],
+      emotionsNeg: f.emotionsNeg || [],
+      mae: n(f.mae), mfe: n(f.mfe), exitHow: f.exitHow || '',
+    }),
     notes: f.notes,
     grade: f.grade,
     followedPlan: f.followedPlan,

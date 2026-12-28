@@ -1,0 +1,151 @@
+//@version=6
+indicator("Trade Pursuit • Market Structure", "TP Structure", overlay = true, max_lines_count = 300, max_labels_count = 450, max_boxes_count = 100, behind_chart = false)
+// Use standard candles. Chart settings > Canvas > Solid #131217, grid off.
+// A pivot becomes known only after 'length' bars on its right have closed.
+// Swing labels and trend lines anchor to their source bars. Breaks, alerts,
+// zones and sweeps are generated at confirmation, never on the earlier pivot.
+string g1 = "Structure"
+int length = input.int(5, "Swing strength (left and right bars)", minval = 2, maxval = 50, group = g1)
+float equalAtr = input.float(0.06, "Equal highs / lows tolerance in ATR", minval = 0, step = 0.01, group = g1)
+bool swings = input.bool(true, "HH · HL · LH · LL · EQH · EQL", group = g1)
+bool channels = input.bool(true, "Connect the last two highs and lows", group = g1)
+bool sweeps = input.bool(true, "First wick sweep of each level", group = g1)
+bool prior = input.bool(true, "Previous day levels on intraday charts", group = g1)
+string g2 = "Zones"
+bool zones = input.bool(true, "Support / resistance", group = g2)
+float widthAtr = input.float(0.18, "Zone depth in pivot ATR", minval = 0.01, step = 0.01, group = g2)
+int depth = input.int(3, "Active zones per side", minval = 1, maxval = 12, group = g2)
+bool gaps = input.bool(false, "Three-candle fair value gaps", group = g2)
+float minGap = input.float(0.12, "Minimum gap in ATR", minval = 0, step = 0.01, group = g2)
+string g3 = "Reference palette"
+bool paint = input.bool(true, "Overlay matching candles", group = g3)
+bool canvas = input.bool(true, "Paint chart background", group = g3)
+color bg = input.color(#131217, "Background", group = g3)
+color up = input.color(#F7F1EE, "Bull body and wick", group = g3)
+color down = input.color(#B18878, "Bear body and wick", group = g3)
+color lineColor = input.color(#8C8388, "Structure lines", group = g3)
+color supply = input.color(#271C1B, "Resistance fill", group = g3)
+color demand = input.color(#222126, "Support fill", group = g3)
+color ink = input.color(#E7DAD5, "Labels", group = g3)
+bgcolor(canvas ? bg : na)
+color candle = close >= open ? up : down
+barcolor(paint ? candle : na)
+plotcandle(paint ? open : na, high, low, close, title = "Reference candles", color = candle, wickcolor = candle, bordercolor = candle)
+
+float atr = ta.atr(14)
+float ph = ta.pivothigh(high, length, length)
+float pl = ta.pivotlow(low, length, length)
+float unit = math.max(syminfo.mintick, nz(atr[length], high[length] - low[length]))
+float pad = math.max(syminfo.mintick, unit * widthAtr)
+int anchor = time[length]
+[dayHi, dayLo] = request.security(syminfo.tickerid, "1D", [high[1], low[1]], lookahead = barmerge.lookahead_on)
+bool showDay = prior and timeframe.isintraday
+plot(showDay and not timeframe.change("1D") ? dayHi : na, "PDH", color.new(down, 25), style = plot.style_linebr)
+plot(showDay and not timeframe.change("1D") ? dayLo : na, "PDL", color.new(up, 55), style = plot.style_linebr)
+
+var array<box> resistance = array.new<box>()
+var array<box> support = array.new<box>()
+var array<box> bullGaps = array.new<box>()
+var array<box> bearGaps = array.new<box>()
+var array<line> events = array.new<line>()
+
+addZone(array<box> pool, float top, float base, color tint, string caption, int cap, bool gap) =>
+    box area = box.new(bar_index, top, bar_index + 1, base, border_color = color.new(lineColor, 78), bgcolor = color.new(tint, gap ? 87 : 8), extend = extend.right, text = caption, text_size = size.tiny, text_color = ink, text_halign = text.align_left)
+    box.set_right(area, bar_index + 10)
+    array.push(pool, area)
+    if array.size(pool) > cap
+        box.delete(array.shift(pool))
+
+clean(array<box> pool, bool above, bool gap) =>
+    if array.size(pool) > 0
+        for i = array.size(pool) - 1 to 0
+            box area = array.get(pool, i)
+            bool consumed = above ? (gap ? high >= box.get_top(area) : close > box.get_top(area)) : (gap ? low <= box.get_bottom(area) : close < box.get_bottom(area))
+            if consumed
+                box.delete(array.remove(pool, i))
+
+stamp(int at, float price, string caption, bool upper, color tint) =>
+    label.new(at, price, caption, xloc = xloc.bar_time, style = upper ? label.style_label_down : label.style_label_up, textcolor = tint, color = color.new(bg, 100), size = size.tiny)
+
+mark(int at, float price, string caption, bool upper, bool sweep) =>
+    line id = line.new(at, price, time, price, xloc = xloc.bar_time, color = color.new(lineColor, 20), style = sweep ? line.style_dotted : line.style_solid)
+    array.push(events, id)
+    if array.size(events) > 240
+        line.delete(array.shift(events))
+    stamp(time, price, caption, upper, sweep ? down : ink)
+
+var float hi = na
+var float lo = na
+var int hiTime = na
+var int loTime = na
+var bool hiOpen = false
+var bool loOpen = false
+var bool hiSwept = false
+var bool loSwept = false
+var int bias = 0
+var line ceiling = na
+var line floorLine = na
+
+// Check the last known range BEFORE registering a pivot confirmed on this bar.
+bool bullBreak = barstate.isconfirmed and hiOpen and close > hi
+bool bearBreak = barstate.isconfirmed and loOpen and close < lo
+bool reversalUp = bullBreak and bias == -1
+bool reversalDown = bearBreak and bias == 1
+bool bsl = barstate.isconfirmed and hiOpen and not hiSwept and high > hi and close <= hi
+bool ssl = barstate.isconfirmed and loOpen and not loSwept and low < lo and close >= lo
+if barstate.isconfirmed
+    clean(resistance, true, false)
+    clean(support, false, false)
+    clean(bullGaps, false, true)
+    clean(bearGaps, true, true)
+    if bullBreak
+        mark(hiTime, hi, reversalUp ? "CHoCH ↑" : "BOS ↑", true, false)
+        bias := 1
+        hiOpen := false
+    if bearBreak
+        mark(loTime, lo, reversalDown ? "CHoCH ↓" : "BOS ↓", false, false)
+        bias := -1
+        loOpen := false
+    if bsl
+        hiSwept := true
+        if sweeps
+            mark(hiTime, hi, "BSL sweep", true, true)
+    if ssl
+        loSwept := true
+        if sweeps
+            mark(loTime, lo, "SSL sweep", false, true)
+    if not na(ph)
+        if swings
+            stamp(anchor, ph, na(hi) ? "H" : math.abs(ph - hi) <= unit * equalAtr ? "EQH" : ph > hi ? "HH" : "LH", true, ink)
+        if channels and not na(hi)
+            line.delete(ceiling)
+            ceiling := line.new(hiTime, hi, anchor, ph, xloc = xloc.bar_time, extend = extend.right, color = color.new(lineColor, 40))
+        hi := ph
+        hiTime := anchor
+        hiOpen := true
+        hiSwept := false
+        if zones
+            addZone(resistance, ph, ph - pad, supply, "Resistance", depth, false)
+    if not na(pl)
+        if swings
+            stamp(anchor, pl, na(lo) ? "L" : math.abs(pl - lo) <= unit * equalAtr ? "EQL" : pl > lo ? "HL" : "LL", false, ink)
+        if channels and not na(lo)
+            line.delete(floorLine)
+            floorLine := line.new(loTime, lo, anchor, pl, xloc = xloc.bar_time, extend = extend.right, color = color.new(lineColor, 40))
+        lo := pl
+        loTime := anchor
+        loOpen := true
+        loSwept := false
+        if zones
+            addZone(support, pl + pad, pl, demand, "Support", depth, false)
+    if gaps and low > high[2] and low - high[2] >= atr * minGap
+        addZone(bullGaps, low, high[2], up, "FVG +", 5, true)
+    if gaps and high < low[2] and low[2] - high >= atr * minGap
+        addZone(bearGaps, low[2], high, down, "FVG −", 5, true)
+
+alertcondition(bullBreak and not reversalUp, "Bullish BOS", "{{ticker}} {{interval}} bullish BOS at {{close}}")
+alertcondition(bearBreak and not reversalDown, "Bearish BOS", "{{ticker}} {{interval}} bearish BOS at {{close}}")
+alertcondition(reversalUp, "Bullish CHoCH", "{{ticker}} {{interval}} bullish CHoCH at {{close}}")
+alertcondition(reversalDown, "Bearish CHoCH", "{{ticker}} {{interval}} bearish CHoCH at {{close}}")
+alertcondition(bsl, "Buy-side sweep", "{{ticker}} {{interval}} swept a swing high and closed back inside")
+alertcondition(ssl, "Sell-side sweep", "{{ticker}} {{interval}} swept a swing low and closed back inside")

@@ -1,3 +1,4 @@
+import { studies } from '../quant/catalog.js';
 import PageDownload from './PageDownload.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
@@ -24,7 +25,7 @@ import { Logo, Seg } from './ui.jsx';
 import { ScopeSwitch } from './Scope.jsx';
 
 const groups = [
- ['Trading', ['dashboard','today','journal','derivatives','progress','analytics']],
+ ['Trading', ['dashboard','today','journal','derivatives','progress','quant','analytics']],
  ['Accounts', ['propfirm','payouts','money']],
  ['Research', ['markets','terminal','strategy','discipline']],
  ['Personal', ['notes','todos','lifestyle','body','calm','quiz','leaderboard']],
@@ -67,7 +68,9 @@ export function Workspace({ panel, setPanel, editing, setEditing, children }) {
   );
   if (canTerminal) routes.push({ key: 'terminal', to: '/terminal', label: 'Terminal', icon: Monitor });
   const pages = [...routes, { key: 'pages', to: '/pages', label: 'My pages', icon: PanelsTopLeft }];
-  const results = pages.filter((n) =>
+  const lab = routes.find(n => n.key === 'quant');
+  const extra = lab && query.trim() ? studies.map(p=>({ ...lab, to:p.to, label:p.title, hint:p.hint })) : [];
+  const results = [...pages,...extra].filter((n) =>
     (n.label + ' ' + (n.hint || '')).toLowerCase().includes(query.trim().toLowerCase()),
   );
   const show = () => {
@@ -170,7 +173,7 @@ export function Workspace({ panel, setPanel, editing, setEditing, children }) {
           value={mode}
           onChange={setMode}
         />
-        {!['derivatives','india','markets','progress'].includes(active?.key) && <ScopeSwitch />}
+        {!['derivatives','india','markets','progress','quant'].includes(active?.key) && <ScopeSwitch />}
         <div className="tp-tools">
           <button
             title="Accounts and guardrails"
@@ -188,14 +191,14 @@ export function Workspace({ panel, setPanel, editing, setEditing, children }) {
           >
             <PanelRight size={18} />
           </button>
-          <button
+          {active?.key !== 'quant' && <button
             title="Edit layout"
             aria-label="Edit layout"
             aria-pressed={editing}
             onClick={() => setEditing(!editing)}
           >
             <LayoutDashboard size={18} />
-          </button>
+          </button>}
           <PageDownload name={title} />
           {children}
           <button onClick={() => openModal('settings')} title="Settings">

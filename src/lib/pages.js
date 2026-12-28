@@ -1,5 +1,5 @@
 // Every page in the app menu, with who can open it. My pages (toggles) and the menus read this list.
-import { ChartNoAxesCombined, CandlestickChart, PanelsTopLeft, Sun, LayoutGrid, BookOpen, IndianRupee, Newspaper, Target, BarChart3, Building2, Trophy, Activity, LineChart, Gem, Sigma, NotebookPen, GraduationCap, HandCoins, Wallet, HeartPulse, Users, KeyRound, ListChecks, ShieldCheck, Scale, Leaf, UserRound } from 'lucide-react';
+import { FlaskConical, ChartNoAxesCombined, CandlestickChart, PanelsTopLeft, Sun, LayoutGrid, BookOpen, IndianRupee, Newspaper, Target, BarChart3, Building2, Trophy, Activity, LineChart, Gem, Sigma, NotebookPen, GraduationCap, HandCoins, Wallet, HeartPulse, Users, KeyRound, ListChecks, ShieldCheck, Scale, Leaf, UserRound } from 'lucide-react';
 
 // Secondary features remain opt-in from My pages. Existing choices take precedence.
 export const DEFAULT_HIDDEN = ['body','calm','todos','leaderboard','quiz','lifestyle','notes'];
@@ -18,6 +18,7 @@ export const NAV = [
   { key: 'body', to: '/body', label: 'Body', icon: Scale, perm: 'lifestyle', hint: 'Weight, food and Apple Health' },
   { key: 'news', to: '/news', label: 'News', icon: Newspaper },
   { key: 'strategy', to: '/strategy', label: 'Strategy', icon: Target },
+  { key: 'quant', to: '/quant', label: 'Quant Lab', icon: FlaskConical, hint: 'Risk, confluence, execution and performance studies' },
   { key: 'analytics', to: '/analytics', label: 'Analytics', icon: BarChart3 },
   { key: 'propfirm', to: '/propfirm', label: 'Propfirm', icon: Building2 },
   { key: 'leaderboard', to: '/leaderboard', label: 'Leaderboard', icon: Trophy },

@@ -59,6 +59,11 @@ export default function Markets() {
           </Link>
         )}
       </div>
+      <div className="card q-pine">
+        <div><h3>Market structure · Pine v6</h3><p className="muted">Confirmed swings, BOS, CHoCH, sweeps and zones. Paste the script into TradingView’s Pine Editor and choose Add to chart.</p>
+        <div className="q-swatches">{['#131217','#F7F1EE','#B18878','#271C1B','#222126'].map((c,i)=><span key={c}><i style={{background:c}}/>{['Canvas','Up','Down','Supply','Demand'][i]} {c}</span>)}</div></div>
+        <a className="btn" href={import.meta.env.BASE_URL+"Trade_Pursuit_Structure.pine"} download>Download Pine Script</a>
+      </div>
       <div className="pr-regions">
         {regions.map(({ market, title, zone, venues, instruments }) => {
           const plans = contractPlans.filter((t) => t.market === market);

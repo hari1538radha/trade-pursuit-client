@@ -11,6 +11,7 @@ import UpdateNotice from './components/UpdateNotice.jsx';
 const Layout = lazy(() => import('./components/Layout.jsx'));
 const Dashboard = lazy(() => import('./pages/Dashboard.jsx'));
 const Journal = lazy(() => import('./pages/Journal.jsx'));
+const QuantLab = lazy(() => import('./pages/QuantLab.jsx'));
 const Analytics = lazy(() => import('./pages/Analytics.jsx'));
 const Propfirm = lazy(() => import('./pages/Propfirm.jsx'));
 const Strategy = lazy(() => import('./pages/Strategy.jsx'));
@@ -80,6 +81,7 @@ export default function App() {
           <Route path="pages" element={<MyPages />} />
           <Route path="profile" element={<Profile />} />
           <Route path="journal" element={<Journal />} />
+          <Route path="quant/:slug?" element={<QuantLab />} />
           <Route path="analytics" element={<Analytics />} />
           <Route path="propfirm" element={<Propfirm />} />
           <Route path="strategy" element={<Strategy />} />

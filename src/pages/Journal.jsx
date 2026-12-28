@@ -28,7 +28,7 @@ export default function Journal() {
 
   const filtered = useMemo(() => trades.filter((t) => {
     if (dateParam && t.date !== dateParam) return false;
-    if (q) { const s = q.toLowerCase(); if (![t.symbol, t.playbook, t.notes, t.session, ...(t.confluences || []), ...(t.targets || [])].some((x) => x && x.toLowerCase().includes(s))) return false; }
+    if (q) { const s = q.toLowerCase(); if (![t.symbol, t.playbook, t.notes, t.session, ...(t.confluences || []), ...(t.confirmations || []), ...(t.bonus || []), ...(t.targets || [])].some((x) => x && x.toLowerCase().includes(s))) return false; }
     if (f.result && t.noTrade) return false;
     if (f.result === 'flat' && Math.abs(t.pnl || 0) > breakEven) return false;
     if (f.result === 'win' && !(t.pnl > breakEven)) return false;
@@ -74,6 +74,7 @@ export default function Journal() {
       </div>
 
       <div className="row between wrap" data-fixed>
+        <Link className="pr-go" to="/quant/signals">Explore confluences ↗</Link>
         <Link className="pr-go" to="/derivatives">Options &amp; futures journal ↗</Link>
         <Link className="pr-go" to={'/progress?book='+scope}>View goals &amp; scenarios ↗</Link>
       </div>
