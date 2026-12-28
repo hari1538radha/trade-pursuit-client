@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { Dialog, Field, Seg } from '../components/ui.jsx';
+import Confluences from '../components/Confluences.jsx';
+import { POS, NEG, EXIT_HOW } from '../lib/tradeFields.js';
+import { Dialog, Field, Seg, ChipGroup } from '../components/ui.jsx';
 import { GuardGate, gateOpen, useGuard } from '../components/Guard.jsx';
 import { useApp } from '../store/AppContext.jsx';
 import { draftFor, prepareContract } from '../lib/contracts.js';
@@ -191,6 +193,48 @@ export default function ContractDialog({ market, action, close }) {
           Check the {india ? 'lot size and estimated fees' : 'multiplier and round-trip charges'} against your
           broker statement. Blank charges count as zero. Record each leg separately.
         </div>
+        <details className="q-context">
+          <summary>Confluences &amp; execution · {f.confluences.length} signals</summary>
+          <Confluences
+            options={settings.tags?.confluences}
+            value={f.confluences}
+            onChange={(confluences) => set({ confluences })}
+          />
+          {!planning && (
+            <>
+              <div className="q-form">
+                {field('mae', 'MAE (' + currency + ')')}
+                {field('mfe', 'MFE (' + currency + ')')}
+                <Field label="Exit method">
+                  <select
+                    className="select"
+                    value={f.exitHow}
+                    onChange={(e) => set({ exitHow: e.target.value })}
+                  >
+                    <option value="">Not recorded</option>
+                    {EXIT_HOW.map((x) => (
+                      <option key={x.value} value={x.value}>
+                        {x.label}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              </div>
+              <p>Positive emotions</p>
+              <ChipGroup
+                options={POS}
+                value={f.emotionsPos}
+                onChange={(emotionsPos) => set({ emotionsPos })}
+              />
+              <p>Negative emotions</p>
+              <ChipGroup
+                options={NEG}
+                value={f.emotionsNeg}
+                onChange={(emotionsNeg) => set({ emotionsNeg })}
+              />
+            </>
+          )}
+        </details>
         <Field label={planning ? 'Trade thesis and invalidation' : 'Review notes'}>
           <textarea
             className="input"

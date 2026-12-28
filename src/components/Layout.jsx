@@ -32,7 +32,7 @@ const useMedia = (q) => {
 export const boardIdFor = (path) => (path.split('/')[1] || 'dashboard');
 
 export default function Layout() {
-  const { user, openModal, notify, track } = useApp();
+  const { user, openModal, notify, track, api } = useApp();
   const pageKey = useLocation().pathname.split('/')[1] || 'dashboard';
   useEffect(() => { track(pageKey); }, [pageKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const loc = useLocation();
@@ -101,12 +101,12 @@ export default function Layout() {
       <TabBar drawer={drawer} setDrawer={setDrawer} />
       <AutoPass />
       <Modals />
-      <DailyNudge />
-      <DuePayouts />
+      {!api.demo && <DailyNudge />}
+      {!api.demo && <DuePayouts />}
       <MistakePop />
       <SwipeBack target={mainRef} />
       <IslandSync />
-      <QuotePop />
+      {!api.demo && <QuotePop />}
       <Toast />
       <AnimatePresence>
         {edit.editing && (
@@ -128,14 +128,14 @@ export default function Layout() {
  * five icon tabs at the bottom, and a side drawer with every other page.
  */
 function AppHeader({ onMenu }) {
-  const { openModal } = useApp();
+  const { openModal, api } = useApp();
   const loc = useLocation();
   const page = loc.pathname.startsWith('/profile') ? { label: 'Profile' } : pageByPath(loc.pathname);
   const title = page ? (page.key === 'today' ? 'Home' : page.label) : loc.pathname === '/pages' ? 'My pages' : 'Trade Pursuit';
   return (
     <header className="apphead">
       <button className="icon-btn ghost-ico" onClick={onMenu} aria-label="Open menu"><Menu size={22} /></button>
-      <h2 className="apphead-title">{title}</h2>
+      <h2 className="apphead-title">{title}{api.demo && <small className="q-demo">Demo</small>}</h2>
       <PageDownload name={title} className="icon-btn ghost-ico"/>
       <button className="icon-btn ghost-ico" onClick={() => openModal('settings')} aria-label="Settings"><Settings size={22} /></button>
     </header>

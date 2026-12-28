@@ -74,7 +74,7 @@ function Book({ market, params, setParams }) {
           (!filter.from || t.date >= filter.from) &&
           (!filter.to || t.date <= filter.to) &&
           (filter.kind === 'all' || filter.kind === c.right || filter.kind === c.segment) &&
-          (!q || [contractName(t), t.playbook, t.notes, t.direction].join(' ').toLowerCase().includes(q))
+          (!q || [contractName(t), t.playbook, t.notes, t.direction, ...(t.confluences || [])].join(' ').toLowerCase().includes(q))
         );
       })
       .sort((a, b) =>
@@ -187,6 +187,7 @@ function Book({ market, params, setParams }) {
               India detail &amp; equity
             </Link>
           )}
+          <Link className="btn sm" to={'/quant?book=' + market}>Quant Lab</Link>
           <Link className="btn sm" to={'/progress?book=' + market}>
             Goals &amp; scenarios <ArrowUpRight size={14} />
           </Link>

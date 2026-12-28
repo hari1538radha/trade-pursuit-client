@@ -1,3 +1,4 @@
+import Confluences from '../components/Confluences.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { SESSIONS, POS, NEG, EXIT_HOW, SL_MOVED, missingFields, guessExit } from '../lib/tradeFields.js';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -172,7 +173,7 @@ export default function LogTrade({ open, onClose, trade, tab: startTab }) {
                       <Section title="Liquidity Target" sub="What were you targeting? The magnet this trade was built to reach."><ChipGroup options={tags.targets || []} value={f.targets} onChange={set('targets')} onAdd={addTag('targets')} addLabel="Add a target…" /></Section>
                       <Section title="Breakdown">
                         <div className="eyebrow" style={{ color: '#a78bfa', marginBottom: 10 }}>Confluences</div>
-                        <ChipGroup options={tags.confluences || []} value={f.confluences} onChange={set('confluences')} onAdd={addTag('confluences')} addLabel="Add confluence…" />
+                        <Confluences options={tags.confluences} value={f.confluences} onChange={set('confluences')} onAdd={addTag('confluences')} />
                         <div className="eyebrow" style={{ color: '#60a5fa', margin: '22px 0 10px' }}>Confirmations</div>
                         <ChipGroup options={tags.confirmations || []} value={f.confirmations} onChange={set('confirmations')} onAdd={addTag('confirmations')} addLabel="Add confirmation…" />
                         <div className="eyebrow" style={{ color: '#f59e0b', margin: '22px 0 10px' }}>Bonus</div>

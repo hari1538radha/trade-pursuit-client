@@ -2,6 +2,7 @@ import { TradeTrend } from '../components/ProgressCharts.jsx';
 import { orderedTrades, progressStats } from '../lib/progress.js';
 import { tradeRecords } from '../lib/records.js';
 import ExportRows from '../components/ExportRows.jsx';
+import { Link } from 'react-router-dom';
 import { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Eye, EyeOff, Lightbulb } from 'lucide-react';
@@ -54,6 +55,7 @@ export default function Analytics() {
     <Board id="analytics" className="page">
       <div data-fixed className="page-head row between wrap sticky-head" style={{ gap: 12 }}>
         <div><h1 style={{ margin: 0, fontSize: 26, fontWeight: 600, gap: 10 }} className="row">Analytics <ScopeTag /></h1><div className="muted">{s.count} trades analysed</div></div>
+        <Link className="btn sm" to="/quant">Quant Lab</Link>
         <Seg options={TABS} value={tab} onChange={go} size="lg" />
         <div className="row">
           <select className="select" style={{ width: 150, padding: '8px 12px' }} value={acct} onChange={(e) => setAcct(e.target.value)}><option value="">All accounts</option>{accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
